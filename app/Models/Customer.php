@@ -138,4 +138,10 @@ class Customer extends Model
     {
         return Attribute::get(fn () => trim($this->first_name.' '.$this->last_name));
     }
+
+    /** Whether they buy for this account: their own, or one they're a contact on. */
+    public function buysFor(int $organizationId): bool
+    {
+        return $this->organization_id === $organizationId || $this->organizations()->whereKey($organizationId)->exists();
+    }
 }

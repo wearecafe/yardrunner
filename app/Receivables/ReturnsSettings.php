@@ -2,6 +2,7 @@
 
 namespace App\Receivables;
 
+use App\Models\Location;
 use App\Models\Tenant;
 use App\Tenancy\CurrentTenant;
 
@@ -42,6 +43,18 @@ final readonly class ReturnsSettings
             palletUsageFees: (bool) ($v['pallet_usage_fees'] ?? false),
             palletUsageFeeCents: (int) ($v['pallet_usage_fee_cents'] ?? 0),
         );
+    }
+
+    /** The deposit a yard charges on each pallet, or nothing. */
+    public function palletDepositAt(Location $yard): int
+    {
+        return $this->palletDeposits && $yard->pallet_deposits ? $this->palletDepositCents : 0;
+    }
+
+    /** The usage fee a yard charges on each pallet, or nothing. */
+    public function palletUsageFeeAt(Location $yard): int
+    {
+        return $this->palletUsageFees && $yard->pallet_usage_fees ? $this->palletUsageFeeCents : 0;
     }
 
     /**

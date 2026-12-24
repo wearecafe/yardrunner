@@ -41,6 +41,7 @@ import {
     formatDate,
     formatMoney,
     formatQuantity,
+    localDay,
     unitLabel,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -341,7 +342,38 @@ function HeaderActions({
         );
     }
 
-    if (order.status === 'confirmed' && order.amount_paid_cents === 0) {
+    // Shipped in part: what went out stays invoiced, the rest is credited.
+    const partShipped =
+        order.status === 'confirmed' &&
+        order.lines.some((l) => Number(l.shipped_quantity ?? 0) > 0);
+
+    if (partShipped) {
+        actions.push(
+            <Button
+                key="cancel-rest"
+                variant="ghost"
+                onClick={() => {
+                    if (
+                        confirm(
+                            `Cancel what hasn’t shipped on ${order.number}? What went out stays on the invoice, and the rest is credited.`,
+                        )
+                    ) {
+                        post(
+                            OrderActionController.cancelRemainder.url(order.id),
+                        );
+                    }
+                }}
+            >
+                Cancel the rest
+            </Button>,
+        );
+    }
+
+    if (
+        order.status === 'confirmed' &&
+        !partShipped &&
+        order.amount_paid_cents === 0
+    ) {
         actions.push(
             <Button
                 key="cancel"
@@ -359,6 +391,7 @@ function HeaderActions({
 
     if (
         order.status === 'confirmed' &&
+        !partShipped &&
         order.amount_paid_cents > 0 &&
         onRefundAndCancel
     ) {
@@ -1366,11 +1399,8 @@ function DraftDetails({
  * again after changes makes a new revision.
  */
 function QuotePanel({ order, quote }: { order: Order; quote: Props['quote'] }) {
-    const inThirty = new Date(Date.now() + 30 * 86_400_000)
-        .toISOString()
-        .slice(0, 10);
     const form = useForm({
-        expires_on: order.quote_expires_on?.slice(0, 10) ?? inThirty,
+        expires_on: order.quote_expires_on?.slice(0, 10) ?? localDay(30),
         email: Boolean(order.customer?.email),
     });
 

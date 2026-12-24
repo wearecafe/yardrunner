@@ -5,6 +5,7 @@ namespace App\Receivables;
 use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Models\Organization;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -20,7 +21,7 @@ class Aging
      */
     public function byOrganization(?CarbonImmutable $on = null): Collection
     {
-        $on ??= CarbonImmutable::today();
+        $on ??= BusinessDay::today();
         $invoices = Invoice::query()->with(['order', 'organization:id,name,account_number,credit_limit_cents,payment_terms,credit_hold'])
             ->where('status', 'open')
             ->whereNotNull('organization_id')

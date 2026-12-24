@@ -17,7 +17,7 @@ The **Counter** screen is for sales that leave with the customer: find the items
 5. Add a **PO number** if the account uses them.
 6. Choose how it's paid and select **Pay now**.
 
-Container and pallet deposits are added at checkout. When the sale is done, print the receipt. The stock comes off right away.
+The total includes tax, pallet usage fees and refundable deposits, so it's the amount to take. If a price changes while you're ringing up, YardRunner asks you to check the new total first. When the sale is done, print the receipt. The stock comes off right away.
 
 ## Taking payment
 
@@ -28,6 +28,6 @@ Container and pallet deposits are added at checkout. When the sale is done, prin
 
 For cash, enter the **Cash tendered** and YardRunner shows the change. For a card terminal or cheque, enter the auth or cheque number as the **Reference**.
 
-If an account sale goes over the credit limit, or the account is on credit hold, it has to be paid now unless an owner or admin overrides it. See [Credit limits and holds](/help/accounts/credit-limits).
+If an account sale goes over the credit limit, or the account is on credit hold, it has to be paid now unless someone who can override credit limits enters a reason. See [Credit limits and holds](/help/accounts/credit-limits).
 
 > **Tip** The counter is for pickups. For anything going out on a truck, or that needs picking in the yard, start an order instead. See [Creating an order](/help/selling/create-an-order).

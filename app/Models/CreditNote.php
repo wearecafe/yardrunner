@@ -56,6 +56,9 @@ class CreditNote extends Model
 {
     use Audited, BelongsToTenant, SendsToQuickBooks;
 
+    /** The part of an order cancelled before it shipped. */
+    public const UNSHIPPED = 'unshipped';
+
     /** Changes to these are written to the audit log. */
     public const AUDITED = ['applied_cents', 'refunded_cents'];
 

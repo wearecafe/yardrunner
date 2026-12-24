@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatMoney, formatQuantity } from '@/lib/format';
 import { getJson } from '@/lib/json';
+import { typedQuantity } from '@/lib/return-credit';
 import { cn } from '@/lib/utils';
 import type { Option } from '@/types';
 
@@ -61,7 +62,21 @@ type Props = {
         phone: string | null;
     }[];
     tenders: Option[];
-    taxRate: number | null;
+    canOverrideCredit: boolean;
+};
+
+/** What the server says the cart comes to: the amount checkout records. */
+type Quote = {
+    lines: Record<
+        number,
+        { price_cents: number; source: string; total_cents: number }
+    >;
+    subtotal_cents: number;
+    pallet_fee_cents: number;
+    tax_cents: number;
+    deposit_cents: number;
+    total_cents: number;
+    problem: string | null;
 };
 
 /**
@@ -75,7 +90,7 @@ export default function Counter({
     organizations,
     customers,
     tenders,
-    taxRate,
+    canOverrideCredit,
 }: Props) {
     const categories = useMemo(
         () => ['All', ...new Set(products.map((p) => p.category))],
@@ -83,9 +98,11 @@ export default function Counter({
     );
     const [category, setCategory] = useState('All');
     const [search, setSearch] = useState('');
-    const [prices, setPrices] = useState<
-        Record<number, { price_cents: number; source: string }>
-    >({});
+    const [quote, setQuote] = useState<{ key: string; data: Quote } | null>(
+        null,
+    );
+    const [quoteFailed, setQuoteFailed] = useState<string | null>(null);
+    const [retry, setRetry] = useState(0);
     // Rounding offers for cart lines that don't fit a unit for sale.
     const [fits, setFits] = useState<Record<string, FitResult>>({});
 
@@ -99,6 +116,7 @@ export default function Counter({
         tender: string;
         tendered: string;
         reference: string;
+        override_reason: string;
     }>({
         location_id: yard.id,
         organization_id: null,
@@ -109,6 +127,7 @@ export default function Counter({
         tender: 'card_terminal',
         tendered: '',
         reference: '',
+        override_reason: '',
     });
 
     const byId = useMemo(
@@ -130,32 +149,70 @@ export default function Counter({
         : customers;
     const org = organizations.find((o) => o.id === form.data.organization_id);
 
-    // Account prices for the cart.
-    useEffect(() => {
-        if (!form.data.organization_id || form.data.lines.length === 0) {
-            setPrices({});
+    // The cart as it's priced: whenever it changes, the server works out
+    // account prices, fees, tax and deposits, so the amount on the button is
+    // the amount checkout records.
+    const quoteKey = JSON.stringify([
+        form.data.location_id,
+        form.data.organization_id,
+        form.data.lines.map((l) => [
+            l.product_id,
+            l.product_unit_id,
+            l.quantity,
+        ]),
+    ]);
+    const hasLines = form.data.lines.length > 0;
 
+    useEffect(() => {
+        if (!hasLines) {
             return;
         }
 
         const controller = new AbortController();
-        getJson<Record<number, { price_cents: number; source: string }>>(
-            CounterController.prices.url(),
-            {
-                organization_id: form.data.organization_id,
-                lines: form.data.lines.map((l) => ({
-                    product_id: l.product_id,
-                    product_unit_id: l.product_unit_id,
-                    quantity: l.quantity || 1,
-                })),
-            },
-            controller.signal,
-        )
-            .then(setPrices)
-            .catch(() => {});
+        const timer = window.setTimeout(() => {
+            const [location_id, organization_id, lines] = JSON.parse(
+                quoteKey,
+            ) as [number, number | null, [number, number, string][]];
 
-        return () => controller.abort();
-    }, [form.data.organization_id, form.data.lines]);
+            getJson<Quote>(
+                CounterController.prices.url(),
+                {
+                    location_id,
+                    organization_id,
+                    lines: lines.map(
+                        ([product_id, product_unit_id, quantity]) => ({
+                            product_id,
+                            product_unit_id,
+                            quantity: typedQuantity(quantity),
+                        }),
+                    ),
+                },
+                controller.signal,
+            )
+                .then((data) => {
+                    setQuoteFailed(null);
+                    setQuote({ key: quoteKey, data });
+                })
+                .catch(() => {
+                    if (!controller.signal.aborted) {
+                        setQuoteFailed(quoteKey);
+                    }
+                });
+        }, 200);
+
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [quoteKey, hasLines, retry]);
+
+    // The last quote stays on screen, dimmed, while a new one loads.
+    const cart = hasLines ? (quote?.data ?? null) : null;
+    const settled =
+        hasLines && quote?.key === quoteKey && quote.data.problem === null;
+    const quantitiesOk = form.data.lines.every(
+        (l) => typedQuantity(l.quantity) > 0,
+    );
 
     // Lines of products that round, entered in an amount that doesn't fit
     // a unit for sale, get the mix to accept before checkout.
@@ -227,10 +284,6 @@ export default function Counter({
             ?.units.find((u) => u.id === line.product_unit_id);
     }
 
-    function priceOf(line: CartLine, i: number): number {
-        return prices[i]?.price_cents ?? unitOf(line)?.price_cents ?? 0;
-    }
-
     function add(product: Product) {
         const base =
             product.units.find((u) => u.id === product.default_unit_id) ??
@@ -243,7 +296,7 @@ export default function Counter({
         if (existing >= 0) {
             setQty(
                 existing,
-                String(Number(form.data.lines[existing].quantity) + 1),
+                String(typedQuantity(form.data.lines[existing].quantity) + 1),
             );
 
             return;
@@ -267,16 +320,14 @@ export default function Counter({
         );
     }
 
-    const subtotal = form.data.lines.reduce(
-        (sum, l, i) =>
-            sum + Math.round(Number(l.quantity || 0) * priceOf(l, i)),
-        0,
-    );
-    const tax = taxRate !== null ? Math.round(subtotal * taxRate) : null;
-    const total = subtotal + (tax ?? 0);
+    const total = cart?.total_cents ?? 0;
+    const tendered = Number(form.data.tendered);
     const change =
-        form.data.tender === 'cash' && form.data.tendered
-            ? Math.round(Number(form.data.tendered) * 100) - total
+        settled &&
+        form.data.tender === 'cash' &&
+        form.data.tendered !== '' &&
+        Number.isFinite(tendered)
+            ? Math.round(tendered * 100) - total
             : null;
     const errors = form.errors as Record<string, string>;
 
@@ -456,7 +507,7 @@ export default function Counter({
                                                             String(
                                                                 Math.max(
                                                                     0,
-                                                                    Number(
+                                                                    typedQuantity(
                                                                         line.quantity,
                                                                     ) - 1,
                                                                 ),
@@ -486,7 +537,7 @@ export default function Counter({
                                                         setQty(
                                                             i,
                                                             String(
-                                                                Number(
+                                                                typedQuantity(
                                                                     line.quantity,
                                                                 ) + 1,
                                                             ),
@@ -542,18 +593,28 @@ export default function Counter({
                                             )}
                                             <span className="figure ml-auto text-sm">
                                                 {formatMoney(
-                                                    Math.round(
-                                                        Number(
-                                                            line.quantity || 0,
-                                                        ) * priceOf(line, i),
-                                                    ),
+                                                    settled && cart?.lines[i]
+                                                        ? cart.lines[i]
+                                                              .total_cents
+                                                        : Math.round(
+                                                              typedQuantity(
+                                                                  line.quantity,
+                                                              ) *
+                                                                  (unitOf(line)
+                                                                      ?.price_cents ??
+                                                                      0),
+                                                          ),
                                                 )}
-                                                {prices[i] &&
+                                                {settled &&
+                                                    form.data
+                                                        .organization_id !==
+                                                        null &&
+                                                    cart?.lines[i] &&
                                                     ![
                                                         'list',
                                                         'exempt',
                                                     ].includes(
-                                                        prices[i].source,
+                                                        cart.lines[i].source,
                                                     ) && (
                                                         <span className="block text-right text-[11px] text-success">
                                                             account price
@@ -563,7 +624,12 @@ export default function Counter({
                                         </div>
                                         <InputError
                                             message={
-                                                errors[`lines.${i}.quantity`]
+                                                typedQuantity(line.quantity) ===
+                                                0
+                                                    ? 'Enter a quantity.'
+                                                    : errors[
+                                                          `lines.${i}.quantity`
+                                                      ]
                                             }
                                         />
                                         {fits[line.key]?.proposal && (
@@ -594,17 +660,43 @@ export default function Counter({
                             })}
                         </ul>
 
-                        <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
+                        <dl
+                            aria-live="polite"
+                            className={cn(
+                                'grid grid-cols-[1fr_auto] gap-y-1 text-sm',
+                                hasLines && !settled && 'opacity-60',
+                            )}
+                        >
                             <dt className="text-muted-foreground">Subtotal</dt>
                             <dd className="figure text-right">
-                                {formatMoney(subtotal)}
+                                {formatMoney(cart?.subtotal_cents ?? 0)}
                             </dd>
+                            {(cart?.pallet_fee_cents ?? 0) > 0 && (
+                                <>
+                                    <dt className="text-muted-foreground">
+                                        Pallet usage fees
+                                    </dt>
+                                    <dd className="figure text-right">
+                                        {formatMoney(
+                                            cart?.pallet_fee_cents ?? 0,
+                                        )}
+                                    </dd>
+                                </>
+                            )}
                             <dt className="text-muted-foreground">Tax</dt>
                             <dd className="figure text-right">
-                                {tax !== null
-                                    ? formatMoney(tax)
-                                    : 'At checkout'}
+                                {formatMoney(cart?.tax_cents ?? 0)}
                             </dd>
+                            {(cart?.deposit_cents ?? 0) > 0 && (
+                                <>
+                                    <dt className="text-muted-foreground">
+                                        Refundable deposits
+                                    </dt>
+                                    <dd className="figure text-right">
+                                        {formatMoney(cart?.deposit_cents ?? 0)}
+                                    </dd>
+                                </>
+                            )}
                             <dt className="border-t border-border pt-2 text-lg font-bold">
                                 Total
                             </dt>
@@ -612,10 +704,26 @@ export default function Counter({
                                 {formatMoney(total)}
                             </dd>
                         </dl>
-                        <p className="-mt-2 text-xs text-muted-foreground">
-                            Container and pallet deposits, and pallet usage
-                            fees, are added at checkout.
-                        </p>
+                        {(quoteFailed === quoteKey || cart?.problem) && (
+                            <div
+                                role="alert"
+                                className="-mt-2 flex flex-wrap items-center gap-2 text-sm text-danger"
+                            >
+                                {cart?.problem ??
+                                    'Couldn’t work out the total. Check your connection.'}
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setQuoteFailed(null);
+                                        setQuote(null);
+                                        setRetry((n) => n + 1);
+                                    }}
+                                >
+                                    Try again
+                                </Button>
+                            </div>
+                        )}
 
                         {org && (
                             <ToggleButtons
@@ -689,6 +797,22 @@ export default function Counter({
                             />
                         )}
 
+                        {canOverrideCredit &&
+                            form.data.settlement === 'account' &&
+                            errors.override_reason && (
+                                <Input
+                                    aria-label="Reason to override the credit limit"
+                                    placeholder="Reason to override"
+                                    value={form.data.override_reason}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'override_reason',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            )}
+
                         {Object.entries(errors)
                             .filter(([k]) => !k.startsWith('lines.'))
                             .map(([k, m]) => (
@@ -698,23 +822,40 @@ export default function Counter({
                         <button
                             type="button"
                             disabled={
-                                form.processing || form.data.lines.length === 0
+                                form.processing || !settled || !quantitiesOk
                             }
-                            onClick={() =>
-                                form.post(CounterController.store.url())
-                            }
+                            onClick={() => {
+                                form.transform((data) => ({
+                                    ...data,
+                                    override_reason:
+                                        data.override_reason || null,
+                                    expected_total_cents: total,
+                                }));
+                                form.post(CounterController.store.url());
+                            }}
                             className={cn(
                                 'h-14 rounded-xl bg-primary text-lg font-bold text-white hover:bg-[#9a3412] disabled:opacity-50',
                             )}
                         >
                             {form.data.settlement === 'account'
                                 ? 'Charge to account'
-                                : `Take ${formatMoney(total)}`}
+                                : hasLines && !settled
+                                  ? 'Working out the total…'
+                                  : `Take ${formatMoney(total)}`}
                         </button>
                         {form.data.lines.length > 0 && (
                             <Button
                                 variant="ghost"
-                                onClick={() => form.setData('lines', [])}
+                                onClick={() => {
+                                    form.clearErrors();
+                                    form.setData((d) => ({
+                                        ...d,
+                                        lines: [],
+                                        tendered: '',
+                                        reference: '',
+                                        override_reason: '',
+                                    }));
+                                }}
                             >
                                 Clear sale
                             </Button>

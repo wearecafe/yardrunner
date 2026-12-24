@@ -134,7 +134,7 @@ export default function DriverToday({
                             : ''}
                     </p>
 
-                    <ol className="grid gap-3">
+                    <ol className="grid grid-cols-1 gap-3">
                         {stops.map((stop, index) => {
                             const isNext = isToday && stop.id === nextStop?.id;
 
@@ -153,8 +153,8 @@ export default function DriverToday({
                                         href={DriverController.show(stop.id)}
                                         className="block p-4"
                                     >
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="min-w-0">
+                                        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+                                            <div className="min-w-0 flex-[1_1_10rem]">
                                                 <div className="figure text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                                     {index + 1}.{' '}
                                                     {stop.time_label ?? '—'}

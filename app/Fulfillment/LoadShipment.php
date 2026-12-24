@@ -93,6 +93,8 @@ class LoadShipment
         return DB::transaction(function () use ($shipment, $order, $user, $loadedStage) {
             $shipment->load('lines.orderLine.product', 'lines.orderLine.productUnit', 'lines.lot');
             $weight = 0.0;
+            /** @var array<int, float> $shippedBefore */
+            $shippedBefore = [];
 
             foreach ($shipment->lines as $line) {
                 $orderLine = $line->orderLine;
@@ -114,11 +116,12 @@ class LoadShipment
                 $weight += $base * (float) ($product->weight_kg ?? 0);
 
                 // Never ship more than was ordered on the books.
+                $shippedBefore[$orderLine->id] = (float) $orderLine->shipped_quantity;
                 $orderLine->shipped_quantity = (string) min((float) $orderLine->quantity, (float) $orderLine->shipped_quantity + $quantity);
                 $orderLine->save();
             }
 
-            app(PalletLedger::class)->shipped($shipment, $user);
+            app(PalletLedger::class)->shipped($shipment, $user, $shippedBefore);
 
             // With the Loaded stage off, a delivery waits for its truck as
             // "ready for dispatch" rather than "loaded".
@@ -165,6 +168,10 @@ class LoadShipment
     private function ensurePaid(Shipment $shipment): void
     {
         $order = $shipment->order;
+
+        if ($order->status === OrderStatus::Cancelled) {
+            OrderRules::fail('This order was cancelled. Nothing more ships on it.');
+        }
 
         if ($order->settlement === Settlement::Prepaid && $order->balanceCents() > 0) {
             OrderRules::fail('Take payment before releasing this order.');

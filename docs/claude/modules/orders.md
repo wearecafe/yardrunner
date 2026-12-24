@@ -1,5 +1,20 @@
 # Counter and orders
 
+**Counter totals.** `CounterQuote` prices the cart on the server as it
+changes, and checkout refuses a sale whose total has moved. When what an
+order is charged changes in `RecalculateOrder`, change `CounterQuote` too;
+`CounterTotalsTest` compares them over random carts.
+
+**Cancelling.** An order with nothing shipped is cancelled whole
+(`CancelOrder`). Once some has shipped, only the rest can be
+(`CancelRemainder`): a credit note of kind `unshipped` for the goods, tax,
+deposits and usage fees that never left, applied to what's owed. The order
+ends as fulfilled. Either way its unloaded pick lists go.
+
+**Dates.** Use `App\Tenancy\BusinessDay::today()` for any calendar date,
+never `now()->toDateString()`: the app runs in UTC. In the interface,
+`formatDate` shows a calendar date as that day.
+
 | Feature                                                                      | Screens                          | Code                                         |
 | ---------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------- |
 | Orders: draft → confirmed → fulfilled, settled on account or prepaid         | Orders, order page               | `app/Orders`                                 |

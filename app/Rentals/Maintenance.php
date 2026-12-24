@@ -7,6 +7,7 @@ use App\Enums\RentalUnitStatus;
 use App\Models\MaintenanceRecord;
 use App\Models\RentalUnit;
 use App\Models\User;
+use App\Tenancy\BusinessDay;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -81,7 +82,7 @@ class Maintenance
 
         if ($record->kind === MaintenanceKind::Service) {
             $updates['last_service_hours'] = $record->hour_meter ?? $unit->hour_meter;
-            $updates['last_service_on'] = now()->toDateString();
+            $updates['last_service_on'] = BusinessDay::today()->toDateString();
         }
 
         if ($record->hour_meter !== null) {

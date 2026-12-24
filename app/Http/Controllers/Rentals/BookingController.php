@@ -18,6 +18,7 @@ use App\Rentals\RentalEstimator;
 use App\Rentals\RentalSettings;
 use App\Rentals\ReserveRental;
 use App\Rentals\SaveRental;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -163,7 +164,7 @@ class BookingController extends Controller
 
         $data = $request->validate([
             'product_id' => ['required', 'integer'],
-            'pickup_on' => ['required', 'date', 'after_or_equal:today'],
+            'pickup_on' => ['required', 'date', 'after_or_equal:'.BusinessDay::today($tenant)->toDateString()],
             'return_on' => ['required', 'date', 'after_or_equal:pickup_on'],
             'damage_waiver' => ['boolean'],
             'first_name' => [$identity, 'string', 'max:255'],

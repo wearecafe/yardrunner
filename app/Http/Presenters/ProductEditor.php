@@ -11,7 +11,7 @@ use App\Models\PriceListItem;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\StockLevel;
-use Carbon\CarbonImmutable;
+use App\Tenancy\BusinessDay;
 
 /**
  * Everything the product editor shows beside the product's own fields:
@@ -41,9 +41,9 @@ final class ProductEditor
             ->where('product_id', $product->id)
             ->whereHas('order', fn ($q) => $q->where('status', OrderStatus::Confirmed->value))
             ->get()
-            ->sum(fn (OrderLine $line) => $line->baseQuantity());
+            ->sum(fn (OrderLine $line) => $line->remainingQuantity() * (float) ($line->unit_factor ?: 1));
 
-        $today = CarbonImmutable::today();
+        $today = BusinessDay::today();
         $contracts = ContractPrice::query()
             ->with(['organization:id,name', 'unit:id,name'])
             ->where('product_id', $product->id)

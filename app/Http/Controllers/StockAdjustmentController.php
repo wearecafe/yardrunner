@@ -11,6 +11,7 @@ use App\Models\StockLevel;
 use App\Models\StockLot;
 use App\Purchasing\ReceivePurchaseOrder;
 use App\Support\Money;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\TenantRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class StockAdjustmentController extends Controller
         $quantity = (float) $data['quantity'];
 
         $lot = $product->track_lots && filled($data['lot'] ?? null)
-            ? StockLot::query()->firstOrCreate(['product_id' => $product->id, 'location_id' => $location->id, 'code' => trim((string) $data['lot'])], ['received_on' => now()->toDateString()])
+            ? StockLot::query()->firstOrCreate(['product_id' => $product->id, 'location_id' => $location->id, 'code' => trim((string) $data['lot'])], ['received_on' => BusinessDay::today()->toDateString()])
             : null;
 
         if ($data['mode'] === 'receive' && isset($data['unit_cost']) && $data['unit_cost'] !== '') {

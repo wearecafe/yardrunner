@@ -52,8 +52,8 @@ class ReturnController extends Controller
                     'remaining_cents' => $c->remainingCents(),
                     'status' => $c->status,
                 ]),
-            'organizations' => Organization::query()->orderBy('name')->get(['id', 'name'])->map(fn (Organization $o) => ['id' => $o->id, 'name' => $o->name, 'pallets_out' => $pallets->outstanding($o)]),
-            'customers' => Customer::query()->whereNull('organization_id')->orderBy('first_name')->get(['id', 'first_name', 'last_name'])->map(fn (Customer $c) => ['id' => $c->id, 'name' => $c->full_name, 'pallets_out' => $pallets->outstanding(null, $c)]),
+            'organizations' => Organization::query()->orderBy('name')->get(['id', 'name'])->map(fn (Organization $o) => ['id' => $o->id, 'name' => $o->name, 'pallets_held' => $pallets->held($o)]),
+            'customers' => Customer::query()->whereNull('organization_id')->orderBy('first_name')->get(['id', 'first_name', 'last_name'])->map(fn (Customer $c) => ['id' => $c->id, 'name' => $c->full_name, 'pallets_held' => $pallets->held(null, $c)]),
             'locations' => Location::query()->orderByDesc('is_default')->orderBy('name')->get(['id', 'name']),
             'settings' => ReturnsSettings::current()->toArray(),
             'palletsOut' => $pallets->outstanding(),
@@ -62,7 +62,7 @@ class ReturnController extends Controller
 
     public function create(Order $order): Response
     {
-        $order->load(['lines' => fn ($q) => $q->orderBy('position')->orderBy('id'), 'organization:id,name', 'customer:id,first_name,last_name']);
+        $order->load(['lines' => fn ($q) => $q->with('product:id,per_pallet')->orderBy('position')->orderBy('id'), 'organization:id,name', 'customer:id,first_name,last_name']);
 
         return Inertia::render('returns/create', [
             'order' => [
@@ -78,7 +78,18 @@ class ReturnController extends Controller
                     'shipped' => $l->shipped_quantity,
                     'returned' => $l->returned_quantity,
                     'returnable' => number_format(max(0, (float) $l->shipped_quantity - (float) $l->returned_quantity), 3, '.', ''),
-                    'tax_rate' => $l->line_total_cents > 0 ? round($l->tax_cents / $l->line_total_cents, 4) : 0,
+                    // What was charged, so the page previews the credit the way ProcessReturn works it out.
+                    'containers_out' => $l->container_deposit_cents > 0 ? number_format(max(0, (float) $l->shipped_quantity - (float) $l->returned_containers), 3, '.', '') : '0.000',
+                    'returned_containers' => $l->returned_containers,
+                    'container_deposit_cents' => $l->container_deposit_cents,
+                    'quantity' => $l->quantity,
+                    'line_total_cents' => $l->line_total_cents,
+                    'tax_cents' => $l->tax_cents,
+                    'fee_pallets' => $l->fee_pallets,
+                    'pallet_fee_cents' => $l->pallet_fee_cents,
+                    'pallet_fee_tax_cents' => $l->pallet_fee_tax_cents,
+                    'per_pallet' => (float) ($l->product->per_pallet ?? 0),
+                    'unit_factor' => $l->unit_factor,
                 ])->values(),
             ],
             'restockingPercent' => ReturnsSettings::current()->restockingPercent,
@@ -93,6 +104,7 @@ class ReturnController extends Controller
             'lines.*.order_line_id' => ['required', 'integer'],
             'lines.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:999999'],
             'lines.*.restock' => ['boolean'],
+            'lines.*.container_only' => ['boolean'],
             'reason' => ['nullable', 'string', 'max:255'],
             'restocking_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'location_id' => ['nullable', TenantRule::exists('locations')],
@@ -100,7 +112,7 @@ class ReturnController extends Controller
 
         $credit = $process->handle(
             $order,
-            array_values(array_map(fn ($l) => ['order_line_id' => (int) $l['order_line_id'], 'quantity' => (float) ($l['quantity'] ?? 0), 'restock' => (bool) ($l['restock'] ?? true)], $data['lines'])),
+            array_values(array_map(fn ($l) => ['order_line_id' => (int) $l['order_line_id'], 'quantity' => (float) ($l['quantity'] ?? 0), 'restock' => (bool) ($l['restock'] ?? true), 'container_only' => (bool) ($l['container_only'] ?? false)], $data['lines'])),
             $request->user(),
             $data['reason'] ?? null,
             isset($data['restocking_percent']) ? (float) $data['restocking_percent'] : null,
@@ -133,7 +145,7 @@ class ReturnController extends Controller
                 'organization_id' => $creditNote->organization_id,
                 'order_number' => $creditNote->order?->number,
                 'created_by' => $creditNote->creator?->name,
-                'lines' => $creditNote->lines->map(fn ($l) => $l->only('id', 'description', 'quantity', 'unit', 'unit_price_cents', 'line_total_cents', 'restock'))->values(),
+                'lines' => $creditNote->lines->map(fn ($l) => $l->only('id', 'description', 'quantity', 'unit', 'unit_price_cents', 'line_total_cents', 'deposit_cents', 'restock'))->values(),
             ],
             'openOrders' => $openOrders,
             'tenders' => PaymentTender::manualOptions(),

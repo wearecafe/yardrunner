@@ -35,6 +35,10 @@ class RefundAndCancel
             OrderRules::fail('Only draft or confirmed orders can be cancelled.');
         }
 
+        if ($order->hasShipped()) {
+            OrderRules::fail('Some of this order has shipped. Cancel what’s left instead, then refund the credit.');
+        }
+
         $rank = fn (Payment $p) => match ($p->tender) {
             PaymentTender::StripeCheckout => 0,
             PaymentTender::CreditNote => 1,

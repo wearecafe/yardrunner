@@ -33,6 +33,14 @@ export function formatQuantity(quantity: string | number | null): string {
     });
 }
 
+/** A calendar date from the server: "2026-12-23", or that at midnight UTC. */
+const calendarDate = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?Z)?$/;
+
+/**
+ * "Dec 23, 2026". A calendar date (an invoice's due date) is that day
+ * everywhere; read as a moment, midnight UTC is still the day before in
+ * Ontario. Timestamps show the day they fell on for the person looking.
+ */
 export function formatDate(value: string | null): string {
     if (!value) {
         return '';
@@ -42,7 +50,16 @@ export function formatDate(value: string | null): string {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
+        timeZone: calendarDate.test(value) ? 'UTC' : undefined,
     });
+}
+
+/** Today or a day from now as "2026-12-23", on the person's own calendar. */
+export function localDay(daysFromNow = 0): string {
+    const day = new Date();
+    day.setDate(day.getDate() + daysFromNow);
+
+    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 }
 
 const unitLabels: Record<string, string> = {

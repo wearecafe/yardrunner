@@ -446,7 +446,7 @@ class ProfitReport
     private function credits(ProfitFilters $f): Builder
     {
         return CreditNote::query()
-            ->whereIn('credit_notes.kind', ['return', 'adjustment'])
+            ->whereIn('credit_notes.kind', ['return', 'adjustment', CreditNote::UNSHIPPED])
             ->whereBetween('credit_notes.issued_on', [$f->fromDate(), $f->toDate()])
             ->when($f->locationId, fn ($q, $id) => $q->where('credit_notes.location_id', $id))
             ->when($f->channel, fn ($q, $channel) => $q->whereIn('credit_notes.order_id', Order::query()->select('id')->where('source', $channel)));

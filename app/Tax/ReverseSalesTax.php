@@ -61,7 +61,8 @@ class ReverseSalesTax
      */
     public static function lines(CreditNote $credit): array
     {
-        $goods = $credit->lines->filter(fn (CreditNoteLine $l) => $l->order_line_id !== null)->values();
+        // Empty containers back carry a deposit but no sale to reverse.
+        $goods = $credit->lines->filter(fn (CreditNoteLine $l) => $l->order_line_id !== null && ($l->line_total_cents > 0 || $l->pallet_fee_cents > 0))->values();
 
         if ($goods->isEmpty()) {
             return [];
@@ -69,9 +70,10 @@ class ReverseSalesTax
 
         // The restocking fee and its tax, spread over the restocked lines.
         $restocked = $goods->filter(fn (CreditNoteLine $l) => $l->restock);
-        $feeTax = $credit->subtotal_cents > 0 ? (int) round((int) $goods->sum('tax_cents') * $credit->restocking_fee_cents / $credit->subtotal_cents) : 0;
-        $fees = self::spread($credit->restocking_fee_cents, $restocked->mapWithKeys(fn (CreditNoteLine $l) => [$l->id => $l->line_total_cents])->all());
-        $feeTaxes = self::spread($feeTax, $fees);
+        $fees = self::restockingFees($credit);
+        // What the credit kept back: the lines' tax, and their pallet fees' tax, less what it credits.
+        $feeTax = (int) $goods->sum('tax_cents') + (int) $goods->sum('pallet_fee_tax_cents') - $credit->tax_cents;
+        $feeTaxes = self::spread(max(0, $feeTax), $restocked->mapWithKeys(fn (CreditNoteLine $l) => [$l->id => $l->tax_cents])->all());
 
         $lines = [];
 
@@ -94,6 +96,19 @@ class ReverseSalesTax
         }
 
         return $lines;
+    }
+
+    /**
+     * The restocking fee's share on each restocked line.
+     *
+     * @return array<int, int> credit note line id => cents
+     */
+    public static function restockingFees(CreditNote $credit): array
+    {
+        return self::spread(
+            $credit->restocking_fee_cents,
+            $credit->lines->filter(fn (CreditNoteLine $l) => $l->restock)->mapWithKeys(fn (CreditNoteLine $l) => [$l->id => $l->line_total_cents])->all(),
+        );
     }
 
     /**

@@ -5,22 +5,26 @@ namespace App\Receivables;
 use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\Location;
-use App\Models\OrderLine;
 use App\Models\Organization;
 use App\Models\PalletMovement;
 use App\Models\Sequence;
 use App\Models\Shipment;
 use App\Models\User;
 use App\Orders\OrderRules;
+use App\Tenancy\BusinessDay;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Pallets out on deposit. They're counted out when a load leaves and
- * credited back, at the deposit rate, when the customer returns them.
+ * credited back, at what each was charged, when the customer returns them.
  */
 class PalletLedger
 {
-    public function shipped(Shipment $shipment, ?User $user): void
+    /**
+     * @param  array<int, float>  $shippedBefore  order line id => quantity that had gone out before this load
+     */
+    public function shipped(Shipment $shipment, ?User $user, array $shippedBefore = []): void
     {
         $order = $shipment->order;
         $pallets = 0;
@@ -33,13 +37,14 @@ class PalletLedger
                 continue;
             }
 
-            // Pallets for what was loaded, at what was charged per pallet.
-            $share = min(1.0, $line->loadedQuantity() / (float) $orderLine->quantity);
-            $count = (int) ceil($orderLine->pallets * $share - 1e-9);
-            $perPallet = intdiv($this->palletPart($orderLine), max(1, $orderLine->pallets));
+            // Pallets out so far, less those that went on earlier loads, so a
+            // line sent in parts never counts more than it was charged for.
+            $before = $shippedBefore[$orderLine->id] ?? 0.0;
+            $after = $before + $line->loadedQuantity();
+            $count = PalletCount::upTo($orderLine, $after, $orderLine->pallets) - PalletCount::upTo($orderLine, $before, $orderLine->pallets);
 
             $pallets += $count;
-            $deposit += $count * $perPallet;
+            $deposit += $count * $orderLine->palletDepositEach();
         }
 
         if ($pallets > 0) {
@@ -58,16 +63,50 @@ class PalletLedger
 
     public function outstanding(?Organization $organization = null, ?Customer $customer = null): int
     {
-        return (int) PalletMovement::query()
+        return (int) $this->movements($organization, $customer)->sum('quantity');
+    }
+
+    /**
+     * What each pallet still out was charged, oldest first: pallets come
+     * back in the order they went out, whatever today's rate is.
+     *
+     * @return list<int> deposit in cents, one entry per pallet
+     */
+    public function held(?Organization $organization, ?Customer $customer = null, bool $lock = false): array
+    {
+        $each = [];
+        $back = 0;
+
+        foreach ($this->movements($organization, $customer)->when($lock, fn ($q) => $q->lockForUpdate())->oldest('id')->get() as $movement) {
+            if ($movement->quantity <= 0) {
+                $back -= $movement->quantity;
+
+                continue;
+            }
+
+            // Cents that don't divide evenly go on the last pallets, so they add up to what was charged.
+            for ($i = 0; $i < $movement->quantity; $i++) {
+                $each[] = intdiv($movement->deposit_cents * ($i + 1), $movement->quantity) - intdiv($movement->deposit_cents * $i, $movement->quantity);
+            }
+        }
+
+        return array_slice($each, $back);
+    }
+
+    /**
+     * @return Builder<PalletMovement>
+     */
+    private function movements(?Organization $organization, ?Customer $customer): Builder
+    {
+        return PalletMovement::query()
             ->when($organization, fn ($q) => $q->where('organization_id', $organization?->id))
-            ->when($customer && ! $organization, fn ($q) => $q->where('customer_id', $customer?->id))
-            ->sum('quantity');
+            ->when($customer && ! $organization, fn ($q) => $q->where('customer_id', $customer?->id));
     }
 
     /**
      * Pallets brought back: a credit note for their deposit.
      */
-    public function returned(?Organization $organization, ?Customer $customer, int $count, Location $location, User $user, ?int $depositCents = null): CreditNote
+    public function returned(?Organization $organization, ?Customer $customer, int $count, Location $location, User $user): CreditNote
     {
         if ($count <= 0) {
             OrderRules::fail('Count at least one pallet.', 'count');
@@ -77,15 +116,16 @@ class PalletLedger
             OrderRules::fail('Pick who brought the pallets back.', 'organization_id');
         }
 
-        $out = $this->outstanding($organization, $customer);
+        return DB::transaction(function () use ($organization, $customer, $count, $location, $user) {
+            $held = $this->held($organization, $customer, lock: true);
+            $out = count($held);
 
-        if ($count > $out) {
-            OrderRules::fail("Only {$out} ".($out === 1 ? 'pallet is' : 'pallets are').' out on deposit.', 'count');
-        }
+            if ($count > $out) {
+                OrderRules::fail("Only {$out} ".($out === 1 ? 'pallet is' : 'pallets are').' out on deposit.', 'count');
+            }
 
-        $each = $depositCents ?? ReturnsSettings::current()->palletDepositCents;
+            $deposit = array_sum(array_slice($held, 0, $count));
 
-        return DB::transaction(function () use ($organization, $customer, $count, $location, $user, $each) {
             $credit = CreditNote::query()->create([
                 'number' => 'CN-'.Sequence::next('credit_notes'),
                 'kind' => 'pallets',
@@ -93,9 +133,9 @@ class PalletLedger
                 'customer_id' => $customer?->id,
                 'location_id' => $location->id,
                 'reason' => "{$count} ".($count === 1 ? 'pallet' : 'pallets').' returned',
-                'deposit_cents' => $count * $each,
-                'total_cents' => $count * $each,
-                'issued_on' => now()->toDateString(),
+                'deposit_cents' => $deposit,
+                'total_cents' => $deposit,
+                'issued_on' => BusinessDay::today()->toDateString(),
                 'created_by' => $user->id,
             ]);
 
@@ -105,19 +145,12 @@ class PalletLedger
                 'credit_note_id' => $credit->id,
                 'location_id' => $location->id,
                 'quantity' => -$count,
-                'deposit_cents' => -$count * $each,
+                'deposit_cents' => -$deposit,
                 'note' => "Returned, {$credit->number}",
                 'user_id' => $user->id,
             ]);
 
             return $credit;
         });
-    }
-
-    private function palletPart(OrderLine $line): int
-    {
-        $container = $line->productUnit !== null ? (int) round((float) $line->quantity * $line->productUnit->deposit_cents) : 0;
-
-        return max(0, $line->deposit_cents - $container);
     }
 }

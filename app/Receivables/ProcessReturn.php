@@ -13,7 +13,7 @@ use App\Models\OrderLine;
 use App\Models\Sequence;
 use App\Models\User;
 use App\Orders\OrderRules;
-use App\Support\Money;
+use App\Tenancy\BusinessDay;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,7 +31,7 @@ class ProcessReturn
     public function __construct(private readonly InventoryLedger $ledger) {}
 
     /**
-     * @param  list<array{order_line_id: int, quantity: string|float, restock?: bool}>  $lines
+     * @param  list<array{order_line_id: int, quantity: string|float, restock?: bool, container_only?: bool}>  $lines  container_only: an empty bulk bag, for its deposit
      */
     public function handle(Order $order, array $lines, User $user, ?string $reason = null, ?float $restockingPercent = null, ?Location $location = null): CreditNote
     {
@@ -41,9 +41,11 @@ class ProcessReturn
 
         $restockingPercent ??= ReturnsSettings::for($order->tenant)->restockingPercent;
         $location ??= $order->location;
-        $orderLines = $order->lines()->with(['product', 'productUnit'])->get()->keyBy('id');
 
-        return DB::transaction(function () use ($order, $lines, $user, $reason, $restockingPercent, $location, $orderLines) {
+        return DB::transaction(function () use ($order, $lines, $user, $reason, $restockingPercent, $location) {
+            // Locked, so two returns at once can't both credit the same goods.
+            $orderLines = $order->lines()->with(['product', 'productUnit'])->lockForUpdate()->get()->keyBy('id');
+
             $credit = CreditNote::query()->create([
                 'number' => 'CN-'.Sequence::next('credit_notes'),
                 'kind' => 'return',
@@ -52,12 +54,14 @@ class ProcessReturn
                 'order_id' => $order->id,
                 'location_id' => $location->id,
                 'reason' => $reason,
-                'issued_on' => now()->toDateString(),
+                'issued_on' => BusinessDay::today($order->tenant)->toDateString(),
                 'created_by' => $user->id,
             ]);
 
             $subtotal = 0;
             $restockable = 0;
+            $restockableTax = 0;
+            $deposits = 0;
             $tax = 0;
             $palletFees = 0;
             $palletFeeTax = 0;
@@ -72,6 +76,38 @@ class ProcessReturn
                     continue;
                 }
 
+                $containersOut = max(0.0, round((float) $line->shipped_quantity - (float) $line->returned_containers, 3));
+
+                if ($row['container_only'] ?? false) {
+                    if ($line->container_deposit_cents <= 0) {
+                        OrderRules::fail("{$line->description} wasn’t sold with a container deposit.", 'lines');
+                    }
+
+                    if ($quantity > $containersOut + 1e-9) {
+                        OrderRules::fail("Only {$this->qty($containersOut)} {$line->unit} of {$line->description} can come back empty.", 'lines');
+                    }
+
+                    $deposit = $this->containerDepositBack($line, $quantity);
+                    $credit->lines()->create([
+                        'order_line_id' => $line->id,
+                        'product_id' => $line->product_id,
+                        'description' => $line->description,
+                        'quantity' => $quantity,
+                        'unit' => $line->unit,
+                        'base_quantity' => 0,
+                        'unit_price_cents' => 0,
+                        'line_total_cents' => 0,
+                        'deposit_cents' => $deposit,
+                        'restock' => false,
+                    ]);
+                    $line->save();
+                    $deposits += $deposit;
+                    $any = true;
+
+                    continue;
+                }
+
+                $before = (float) $line->returned_quantity;
                 $returnable = (float) $line->shipped_quantity - (float) $line->returned_quantity;
 
                 if ($quantity > $returnable + 1e-9) {
@@ -79,11 +115,14 @@ class ProcessReturn
                 }
 
                 $restock = (bool) ($row['restock'] ?? true);
-                $amount = Money::extend($quantity, $line->unit_price_cents);
-                $lineTax = $line->line_total_cents > 0 ? (int) round($line->tax_cents * $amount / $line->line_total_cents) : 0;
+                // Counted against everything back so far, so returns in parts add up to what was charged.
+                $amount = $line->amountFor($before + $quantity) - $line->amountFor($before);
+                $lineTax = $line->taxFor($before + $quantity) - $line->taxFor($before);
                 $base = $quantity * (float) ($line->unit_factor ?: 1);
 
                 [$lineFee, $lineFeeTax] = $this->palletFeeBack($line, $quantity);
+                // The bags come back with the goods, unless they were already credited empty.
+                $deposit = $this->containerDepositBack($line, min($quantity, $containersOut));
 
                 $credit->lines()->create([
                     'order_line_id' => $line->id,
@@ -97,6 +136,7 @@ class ProcessReturn
                     'unit_cost_cents' => $restock ? $line->unit_cost_cents : null,
                     'line_total_cents' => $amount,
                     'tax_cents' => $lineTax,
+                    'deposit_cents' => $deposit,
                     'pallet_fee_cents' => $lineFee,
                     'pallet_fee_tax_cents' => $lineFeeTax,
                     'restock' => $restock,
@@ -115,6 +155,8 @@ class ProcessReturn
                 $subtotal += $amount;
                 $tax += $lineTax;
                 $restockable += $restock ? $amount : 0;
+                $restockableTax += $restock ? $lineTax : 0;
+                $deposits += $deposit;
                 $any = true;
             }
 
@@ -122,16 +164,17 @@ class ProcessReturn
                 OrderRules::fail('Enter what is coming back.', 'lines');
             }
 
-            // The fee comes off the goods that go back on the shelf, with its share of tax.
+            // The fee comes off the goods that go back on the shelf, with their share of tax.
             $fee = (int) round($restockable * $restockingPercent / 100);
-            $feeTax = $subtotal > 0 ? (int) round($tax * $fee / $subtotal) : 0;
+            $feeTax = $restockable > 0 ? (int) round($restockableTax * $fee / $restockable) : 0;
 
             $credit->forceFill([
                 'subtotal_cents' => $subtotal,
                 'restocking_fee_cents' => $fee,
                 'pallet_fee_cents' => $palletFees,
+                'deposit_cents' => $deposits,
                 'tax_cents' => $tax - $feeTax + $palletFeeTax,
-                'total_cents' => $subtotal - $fee + $tax - $feeTax + $palletFees + $palletFeeTax,
+                'total_cents' => $subtotal - $fee + $tax - $feeTax + $palletFees + $palletFeeTax + $deposits,
             ])->save();
 
             // The credited part of the sale comes back out of Stripe Tax.
@@ -141,6 +184,22 @@ class ProcessReturn
 
             return $credit;
         });
+    }
+
+    /**
+     * The container deposit on bags coming back now, marking them back on
+     * the line. The caller saves it.
+     */
+    private function containerDepositBack(OrderLine $line, float $containers): int
+    {
+        if ($containers <= 0 || $line->container_deposit_cents <= 0) {
+            return 0;
+        }
+
+        $before = (float) $line->returned_containers;
+        $line->returned_containers = number_format($before + $containers, 3, '.', '');
+
+        return $line->containerDepositFor($before + $containers) - $line->containerDepositFor($before);
     }
 
     /**
@@ -166,7 +225,7 @@ class ProcessReturn
 
         return [
             $count * intdiv($line->pallet_fee_cents, $line->fee_pallets),
-            (int) round($line->pallet_fee_tax_cents * $count / $line->fee_pallets),
+            (int) round($line->pallet_fee_tax_cents * $after / $line->fee_pallets) - (int) round($line->pallet_fee_tax_cents * $before / $line->fee_pallets),
         ];
     }
 
