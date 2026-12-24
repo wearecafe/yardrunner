@@ -11,4 +11,6 @@ Set `YARDRUNNER_SUPPORT_EMAIL` to show contact links.
 
 The help center and the home page are marketing pages: they set no
 cookies and are served from the edge cache, so they look the same to
-everyone (see [laravel-cloud.md](../laravel-cloud.md#edge-cache)).
+everyone (see [laravel-cloud.md](../laravel-cloud.md#edge-cache)). Each
+page gets its own link preview from its title and summary
+([link-previews.md](../link-previews.md)).

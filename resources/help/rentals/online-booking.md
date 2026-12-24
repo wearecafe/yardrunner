@@ -25,4 +25,6 @@ Returning customers are matched by email.
 
 Your booking page is at `/book/` followed by your business's short name on YardRunner. Contact us if you need the exact link for your website.
 
+When you share the link in a text or post, its preview shows your business name, logo and colours. Set those under [Settings → Branding](/help/integrations/email-branding).
+
 > **Tip** Contractors signed in to the [contractor portal](/help/for-customers/contractor-portal) get a **Rent equipment** link straight to your booking page.

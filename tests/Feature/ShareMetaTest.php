@@ -32,14 +32,15 @@ class ShareMetaTest extends TestCase
         $this->get("/help/{$article->category}/{$article->slug}")
             ->assertOk()
             ->assertSee('<meta property="og:title" content="'.e($article->title).' · YardRunner Help">', false)
-            ->assertSee('<meta property="og:image"', false);
+            ->assertSee('<meta property="og:image" content="'.url("/share/help/{$article->path()}.png?v="), false);
     }
 
     public function test_the_sign_in_page_has_a_link_preview(): void
     {
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee('<meta property="og:image"', false);
+            ->assertSee('<meta property="og:title" content="Log in to YardRunner">', false)
+            ->assertSee('<meta property="og:image" content="'.url('/share/login.png?v='), false);
     }
 
     public function test_signed_in_pages_have_no_link_preview(): void

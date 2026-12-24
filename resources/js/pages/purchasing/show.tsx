@@ -480,11 +480,10 @@ export default function PurchaseOrderPage({ po, products, locations }: Props) {
                                         ) =>
                                             receive.setData(
                                                 'lines',
-                                                receive.data.lines.map(
-                                                    (r, j) =>
-                                                        j === i
-                                                            ? { ...r, ...patch }
-                                                            : r,
+                                                receive.data.lines.map((r, j) =>
+                                                    j === i
+                                                        ? { ...r, ...patch }
+                                                        : r,
                                                 ),
                                             );
 
