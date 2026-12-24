@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Access\HasYard;
 use App\Tenancy\BelongsToTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -30,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, PurchaseOrderLine> $lines
  */
 #[Fillable(['number', 'supplier_id', 'location_id', 'status', 'expected_on', 'supplier_reference', 'notes', 'created_by'])]
-class PurchaseOrder extends Model
+class PurchaseOrder extends Model implements HasYard
 {
     use BelongsToTenant;
 
@@ -76,5 +77,11 @@ class PurchaseOrder extends Model
     public function isOpen(): bool
     {
         return in_array($this->status, ['draft', 'sent', 'partial'], true);
+    }
+
+    /** @return list<int> */
+    public function yardIds(): array
+    {
+        return [(int) $this->location_id];
     }
 }

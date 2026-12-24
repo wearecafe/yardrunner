@@ -26,12 +26,12 @@ orders and the dashboard, the counter (its yard and yard picker), the
 stock overview and its counts and movements, the dispatch board (stops
 for their yards' orders and rentals or on their yards' trucks, trucks
 based at their yards or nowhere, unassigned pallet pickups, ETA texts),
-rentals, the calendar, the fleet, maintenance and rental payments. Forms
+rentals, the calendar, the fleet, maintenance, rental payments and purchase orders. Forms
 only offer and accept their yards (`YardScope::locationRule()`,
 `existsIn()`); a stock transfer can go to any yard but only come out of
 theirs. Single records are guarded by `RestrictByYard`: an order, rental,
-stop, stock level, cycle count, rental unit, truck or maintenance record
-(`HasYard`) from another yard is a 404. The driver app and shipment
+stop, stock level, cycle count, rental unit, truck, maintenance record or
+purchase order (`HasYard`) from another yard is a 404. The driver app and shipment
 hand-over keep their own checks.
 
 **Permissions.** `Permission` lists the judgment calls: Set manual line

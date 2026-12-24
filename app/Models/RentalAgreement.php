@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $rental_id
  * @property string $terms
  * @property array<string, mixed> $summary
+ * @property array<string, mixed>|null $kept_summary what the rental had become when staff kept the signature
  * @property string|null $signer_name
  * @property string|null $signature_path
  * @property string|null $pdf_path
@@ -42,6 +43,7 @@ class RentalAgreement extends Model
     {
         return [
             'summary' => 'array',
+            'kept_summary' => 'array',
             'acknowledged_training' => 'boolean',
             'signed_at' => 'datetime',
         ];

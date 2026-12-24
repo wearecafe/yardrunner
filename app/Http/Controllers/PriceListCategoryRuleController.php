@@ -48,9 +48,9 @@ class PriceListCategoryRuleController extends Controller
         return back();
     }
 
-    public function destroy(PriceList $priceList, PriceListCategoryRule $rule): RedirectResponse
+    public function destroy(PriceList $priceList, PriceListCategoryRule $categoryRule): RedirectResponse
     {
-        $rule->delete();
+        $categoryRule->delete();
 
         return back();
     }

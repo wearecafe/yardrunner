@@ -7,7 +7,9 @@ Laravel Cloud (S3-compatible, through `league/flysystem-aws-s3-v3`) so files
 survive deploys.
 
 Files are private: they're served only through `FileController`
-(`/files/{path}`), which checks access, with `Cache-Control: private`. The
+(`/files/{path}`) with `Cache-Control: private`. It checks the business, and
+for licences, agreements, signatures and clock-in photos (by folder) that the
+person's role uses them. Uploads are named for their contents. The
 one public file is each yard's email logo at `/brand/{slug}/logo`, because
 email apps don't sign in. It's also drawn on the yard's link preview images
 ([link-previews.md](link-previews.md)).

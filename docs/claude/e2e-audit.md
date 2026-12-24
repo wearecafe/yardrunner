@@ -25,6 +25,26 @@ arithmetic), and the fixes for what it found.
 | Driver app  | Stop cards ran off the right edge of a phone                                                              | Layout                                                        | Browser run           |
 | Packages    | Three npm advisories (1 critical, 2 high)                                                                 | vite-plus 1.5.1, es-toolkit, ws                               | `npm audit`           |
 
+## Second pass: actions no test had run
+
+Server test coverage was 86%, and the everyday actions below had never been
+run by a test. Testing them found:
+
+| Area       | Problem                                                                                                              | Fix                                                    | Tests                  |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------- |
+| Prices     | Removing a category discount from a price list was a server error                                                    | Route name matches the relation                        | `EverydaySettingsTest` |
+| Accounts   | Editing or removing a job site was a server error                                                                    | The same, and a test over every nested route           | `EverydaySettingsTest` |
+| Accounts   | Sales could give a new account a credit limit and terms                                                              | `OrganizationController::withoutCredit`                | `EverydaySettingsTest` |
+| Yards      | Saving the default yard with Default unticked left no default                                                        | `LocationController::save`                             | `EverydaySettingsTest` |
+| Delivery   | A full postal code in a zone took in its whole area (L9H 7L6 became L9H)                                             | `RentalSettingsController::prefixes`                   | `EverydaySettingsTest` |
+| Rentals    | A reservation edited or dragged onto a booked unit stayed double-booked; two people could book the last unit at once | `SaveRental` and `ReserveRental` guard inside the save | `RentalEditingTest`    |
+| Rentals    | Dragging a delivery dropped a zone picked by hand                                                                    | `SaveRental`                                           | `RentalEditingTest`    |
+| Rentals    | A cancelled rental could still be charged; more than the balance could be recorded                                   | `RentalPayments`                                       | `RentalEditingTest`    |
+| Rentals    | A signed rental could change with nothing said                                                                       | `AgreementChanges`                                     | `RentalEditingTest`    |
+| Fleet      | Finishing a repair twice overwrote its cost                                                                          | `Maintenance::complete`                                | `RentalEditingTest`    |
+| Files      | Any staff member with the link could open a licence; an upload kept the ending it came with                          | `FileController`, `Files::storeUpload`                 | `PrivateFilesTest`     |
+| Purchasing | Purchase orders weren't limited to a person's yards                                                                  | `PurchaseOrder` is `HasYard`                           | `EverydaySettingsTest` |
+
 ## Records made before this
 
 Nothing already saved was changed, except that existing order lines had
@@ -33,26 +53,38 @@ their container deposits filled in. Records that may need a look:
 - quotes and reservations for rentals over a weekend or picked up in the
   evening (opening one that hasn't gone out and saving it re-prices it);
 - part-shipped orders that were cancelled (their invoices are void);
-- pallet balances on accounts whose orders shipped in several loads.
+- pallet balances on accounts whose orders shipped in several loads;
+- reservations that were edited or dragged and may share a unit;
+- accounts Sales created, for credit limits nobody approved;
+- delivery zones typed with full postal codes (saving the zone again with
+  the codes retyped fixes it).
 
 ## Access changes
 
-One new route, `orders.cancel-rest`, for the roles that can cancel orders
+`rentals.agreement.changed` goes with the other rental routes (Rental desk).
+Purchase orders follow yard assignments. One more new route,
+`orders.cancel-rest`, is for the roles that can cancel orders
 (Owner, Admin, Sales). See costs and margins now also covers page data.
 
 ## Security notes
 
 - `counter.prices` checks the yard with `YardScope`.
+- `FileController` checks who may open licences, agreements, signatures and
+  clock-in photos. Uploads are named for their contents.
 - `CostVisibilityTest` sweeps every demo-yard page for costs, as Sales.
 
 ## Decisions
 
 - `decisions/2026-12-23-cancel-only-what-is-left.md`
 - `decisions/2026-12-23-pallet-credit-at-rate-charged.md`
+- `decisions/2026-12-23-changed-after-signing.md`
+- `decisions/2026-12-23-purchasing-by-yard.md`
 - Proposed: `decisions/2026-12-23-till-takes-the-server-total.md`,
   `decisions/2026-12-23-empty-containers-come-back-alone.md`,
   `decisions/2026-12-23-dates-follow-the-yards-clock.md`,
-  `decisions/2026-12-23-charge-only-the-accounts-contacts.md`
+  `decisions/2026-12-23-charge-only-the-accounts-contacts.md`,
+  `decisions/2026-12-23-no-rental-overpayment.md`,
+  `decisions/2026-12-23-private-files-by-role.md`
 
 ## UAT rows
 
@@ -60,3 +92,4 @@ One new route, `orders.cancel-rest`, for the roles that can cancel orders
 | ----- | ------- | ----------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
 | PAY-2 | Counter | With Stripe Tax on, the counter's total for a pallet sale matches the receipt, and the card terminal took that much     | Jon        |        |
 | TAX-2 | Returns | HST on a cancelled remainder, and on a return mixing taxed and untaxed goods, is credited the way an accountant expects | Accountant |        |
+| RN-1  | Rentals | Whether keeping a signature after the price, dates or equipment change is enough under the yard's rental terms          | Lawyer     |        |

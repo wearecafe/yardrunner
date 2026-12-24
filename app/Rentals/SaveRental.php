@@ -57,7 +57,10 @@ class SaveRental
 
             $rental->fill($data);
 
-            if ($rental->fulfillment->value === 'delivery' && empty($data['delivery_zone_id'])) {
+            // Moving the dates says nothing about where it goes, so the zone stays.
+            $addressSent = $isNew || array_key_exists('delivery_address', $data);
+
+            if ($rental->fulfillment->value === 'delivery' && $addressSent && empty($data['delivery_zone_id'])) {
                 $rental->delivery_zone_id = DeliveryZone::forPostalCode($rental->delivery_address['postal_code'] ?? null)?->id;
             }
 
@@ -68,6 +71,11 @@ class SaveRental
             $rental->save();
 
             $this->syncItems($rental, $items);
+
+            // A reservation holds its units, so a change that clashes is undone.
+            if ($rental->status === RentalStatus::Reserved) {
+                app(ReserveRental::class)->guardUnits($rental->unsetRelation('items'));
+            }
 
             if ($isNew) {
                 $rental->status = RentalStatus::Quote;

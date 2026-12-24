@@ -44,8 +44,10 @@ class LocationController extends Controller
     {
         DB::transaction(function () use ($location, $data) {
             $isFirst = Location::query()->doesntExist();
+            $wasDefault = $location->exists && $location->is_default;
             $location->fill($data);
-            $location->is_default = $isFirst || ($data['is_default'] ?? false) || $location->is_default;
+            // There's always one default: it moves when another yard takes it.
+            $location->is_default = $isFirst || $wasDefault || ($data['is_default'] ?? false);
             $location->save();
 
             if ($location->is_default) {

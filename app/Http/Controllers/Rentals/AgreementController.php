@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Rentals;
 
 use App\Enums\DocumentKind;
+use App\Enums\RentalStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\RentalPresenter;
 use App\Models\CustomerDocument;
 use App\Models\Rental;
+use App\Rentals\AgreementChanges;
 use App\Rentals\Payments\RentalPayments;
 use App\Rentals\PrepareAgreement;
 use App\Rentals\RentalRules;
@@ -16,6 +18,7 @@ use App\Tenancy\CurrentTenant;
 use App\Tenancy\TenantScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -48,6 +51,26 @@ class AgreementController extends Controller
         $sign->handle($rental, $data['signer_name'], $data['signature'], true, 'counter', $request, $document);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Agreement signed.']);
+
+        return to_route('rentals.agreement', $rental);
+    }
+
+    /**
+     * The rental changed after it was signed: staff ask for a new
+     * signature, or keep the one on file.
+     */
+    public function changed(Request $request, Rental $rental, AgreementChanges $changes): RedirectResponse
+    {
+        $data = $request->validate(['choice' => ['required', Rule::in(['sign_again', 'keep'])]]);
+
+        if ($data['choice'] === 'keep') {
+            $changes->keep($rental);
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Signature kept. It’s noted in the audit log.']);
+
+            return back();
+        }
+
+        $changes->signAgain($rental);
 
         return to_route('rentals.agreement', $rental);
     }
@@ -93,7 +116,7 @@ class AgreementController extends Controller
     {
         $rental = $this->byToken($token);
 
-        if ($rental->balanceCents() <= 0) {
+        if ($rental->balanceCents() <= 0 || $rental->status === RentalStatus::Cancelled) {
             return to_route('rentals.public-sign', $token);
         }
 

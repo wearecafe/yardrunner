@@ -29,24 +29,24 @@ class OrganizationLocationController extends Controller
         return back();
     }
 
-    public function update(Request $request, Organization $organization, OrganizationLocation $site): RedirectResponse
+    public function update(Request $request, Organization $organization, OrganizationLocation $location): RedirectResponse
     {
         $data = $this->validated($request);
 
-        DB::transaction(function () use ($organization, $site, $data) {
-            $site->update($data);
-            $this->onlyDefault($organization, $site);
+        DB::transaction(function () use ($organization, $location, $data) {
+            $location->update($data);
+            $this->onlyDefault($organization, $location);
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "{$site->name} saved."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$location->name} saved."]);
 
         return back();
     }
 
-    public function destroy(Organization $organization, OrganizationLocation $site): RedirectResponse
+    public function destroy(Organization $organization, OrganizationLocation $location): RedirectResponse
     {
         // Orders keep their own copy of the address, so this is safe.
-        $site->delete();
+        $location->delete();
 
         return back();
     }

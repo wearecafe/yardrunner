@@ -29,7 +29,9 @@ final class Files
 
     public static function storeUpload(UploadedFile $file, string $folder): string
     {
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+        // Named for what's in it, not what it was called: a page dressed up
+        // as a photo must never be served as a page.
+        $extension = strtolower($file->extension() ?: 'bin');
         $path = self::directory($folder).'/'.Str::uuid().'.'.$extension;
 
         self::disk()->put($path, (string) file_get_contents($file->getRealPath()));

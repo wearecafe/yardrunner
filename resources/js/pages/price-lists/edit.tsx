@@ -134,7 +134,7 @@ export default function EditPriceList({
         router.delete(
             PriceListCategoryRuleController.destroy.url({
                 priceList: priceList.id,
-                rule: ruleId,
+                categoryRule: ruleId,
             }),
             { preserveScroll: true },
         );

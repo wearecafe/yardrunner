@@ -17,4 +17,4 @@ Keep a renter's driver's licence and insurance certificate on file so you only c
 
 The rental page shows whether a licence and insurance certificate are on file. A licence photographed while signing an agreement at the counter is saved too.
 
-> **Note** Documents are stored privately. Only signed-in staff at your business can see them.
+> **Note** Documents are stored privately. Only people at your business who work with customers or rentals can open them.

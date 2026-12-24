@@ -90,8 +90,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::scopeBindings()->prefix('organizations/{organization}')->name('organizations.')->group(function () {
         Route::post('locations', [OrganizationLocationController::class, 'store'])->name('locations.store');
-        Route::put('locations/{site}', [OrganizationLocationController::class, 'update'])->name('locations.update');
-        Route::delete('locations/{site}', [OrganizationLocationController::class, 'destroy'])->name('locations.destroy');
+        Route::put('locations/{location}', [OrganizationLocationController::class, 'update'])->name('locations.update');
+        Route::delete('locations/{location}', [OrganizationLocationController::class, 'destroy'])->name('locations.destroy');
         Route::post('contract-prices', [ContractPriceController::class, 'store'])->name('contract-prices.store');
         Route::delete('contract-prices/{contractPrice}', [ContractPriceController::class, 'destroy'])->name('contract-prices.destroy');
         Route::post('contacts', [OrganizationContactController::class, 'store'])->name('contacts.store');
@@ -107,7 +107,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->scopeBindings()
         ->name('price-lists.items.destroy');
     Route::post('price-lists/{priceList}/category-rules', [PriceListCategoryRuleController::class, 'store'])->name('price-lists.category-rules.store');
-    Route::delete('price-lists/{priceList}/category-rules/{rule}', [PriceListCategoryRuleController::class, 'destroy'])
+    Route::delete('price-lists/{priceList}/category-rules/{categoryRule}', [PriceListCategoryRuleController::class, 'destroy'])
         ->scopeBindings()
         ->name('price-lists.category-rules.destroy');
 

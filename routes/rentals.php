@@ -40,6 +40,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('rentals/{rental}/agreement', [AgreementController::class, 'show'])->name('rentals.agreement');
         Route::post('rentals/{rental}/agreement', [AgreementController::class, 'sign'])->name('rentals.agreement.sign');
+        Route::post('rentals/{rental}/agreement/changed', [AgreementController::class, 'changed'])->name('rentals.agreement.changed');
         Route::post('rentals/{rental}/agreement/pay', [AgreementController::class, 'pay'])->name('rentals.agreement.pay');
 
         Route::get('rentals/{rental}/inspect/{kind}', [InspectionController::class, 'show'])->whereIn('kind', ['check-out', 'return'])->name('rentals.inspect');

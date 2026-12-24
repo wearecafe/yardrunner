@@ -35,6 +35,10 @@ class Maintenance
 
     public function complete(MaintenanceRecord $record, int $costCents, ?float $hourMeter, ?string $notes, User $user): MaintenanceRecord
     {
+        if ($record->status === 'done') {
+            RentalRules::fail('This job is already finished.');
+        }
+
         return DB::transaction(function () use ($record, $costCents, $hourMeter, $notes, $user) {
             $unit = $record->unit;
 

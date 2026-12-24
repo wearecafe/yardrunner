@@ -301,7 +301,7 @@ function SiteForm({
                     form.put(
                         OrganizationLocationController.update.url({
                             organization: organizationId,
-                            site: site.id,
+                            location: site.id,
                         }),
                         options,
                     );
@@ -541,7 +541,7 @@ export function SitesSection({
                                                 {
                                                     organization:
                                                         organizationId,
-                                                    site: site.id,
+                                                    location: site.id,
                                                 },
                                             ),
                                             { preserveScroll: true },

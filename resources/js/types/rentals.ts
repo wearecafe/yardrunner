@@ -141,10 +141,14 @@ export type RentalDetail = {
         signer_name: string | null;
         signed_via: string | null;
         pdf_url: string | null;
+        changes: AgreementChange[];
     } | null;
     inspections: InspectionRecord[];
     signing_url: string | null;
 };
+
+/** Something that differs from what the customer signed. */
+export type AgreementChange = { label: string; signed: string; now: string };
 
 export type RentalEstimate = {
     valid: boolean;

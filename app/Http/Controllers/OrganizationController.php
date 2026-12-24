@@ -56,7 +56,7 @@ class OrganizationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $organization = Organization::query()->create($this->validated($request));
+        $organization = Organization::query()->create($this->withoutCredit($this->validated($request)));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$organization->name} added."]);
 
@@ -137,18 +137,23 @@ class OrganizationController extends Controller
 
     public function update(Request $request, Organization $organization): RedirectResponse
     {
-        $data = $this->validated($request, $organization);
-
-        // Credit settings: owner, admin and accounts.
-        if (Gate::denies('manage-credit')) {
-            unset($data['credit_limit_cents'], $data['credit_hold'], $data['payment_terms']);
-        }
-
-        $organization->update($data);
+        $organization->update($this->withoutCredit($this->validated($request, $organization)));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Organization saved.']);
 
         return to_route('organizations.show', $organization);
+    }
+
+    /**
+     * Credit settings are for the owner, admins and accounts. From anyone
+     * else they're left alone, and a new account starts with none.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withoutCredit(array $data): array
+    {
+        return Gate::allows('manage-credit') ? $data : Arr::except($data, ['credit_limit_cents', 'credit_hold', 'payment_terms']);
     }
 
     /**
