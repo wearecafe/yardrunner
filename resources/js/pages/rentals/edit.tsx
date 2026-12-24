@@ -846,7 +846,11 @@ function ReservedActions({
             <Button type="submit" variant="ghost" disabled={form.processing}>
                 Save changes
             </Button>
-            <PaymentPanel rental={rental} tenders={tenders} />
+            <PaymentPanel
+                key={rental.balance_cents}
+                rental={rental}
+                tenders={tenders}
+            />
         </>
     );
 }
@@ -997,6 +1001,7 @@ function Contract({
                         )}
                         {rental.status !== 'cancelled' && (
                             <PaymentPanel
+                                key={rental.balance_cents}
                                 rental={rental}
                                 tenders={tenders ?? []}
                             />
@@ -1323,6 +1328,10 @@ function PaymentPanel({
         (p) => p.tender === 'payment_link' && p.status === 'pending',
     );
     const card = rental.customer?.card;
+    const record = () =>
+        form.post(RentalController.recordPayment.url(rental.id), {
+            preserveScroll: true,
+        });
 
     return (
         <div className="grid gap-3 border-t border-border pt-3">
@@ -1389,14 +1398,20 @@ function PaymentPanel({
                             </button>
                         </div>
                     )}
-                    <form
+                    {/* Not a form: on a reserved rental this sits inside the
+                        rental's own form, and a form in a form never posts. */}
+                    <div
+                        role="group"
+                        aria-label="Record a counter payment"
                         className="grid gap-2"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            form.post(
-                                RentalController.recordPayment.url(rental.id),
-                                { preserveScroll: true },
-                            );
+                        onKeyDown={(e) => {
+                            if (
+                                e.key === 'Enter' &&
+                                e.target instanceof HTMLInputElement
+                            ) {
+                                e.preventDefault();
+                                record();
+                            }
                         }}
                     >
                         <div className="grid grid-cols-2 gap-2">
@@ -1435,13 +1450,14 @@ function PaymentPanel({
                             </Field>
                         </div>
                         <Button
-                            type="submit"
+                            type="button"
                             variant="ghost"
                             disabled={form.processing}
+                            onClick={record}
                         >
                             Record counter payment
                         </Button>
-                    </form>
+                    </div>
                 </>
             )}
 
