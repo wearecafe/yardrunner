@@ -13,6 +13,7 @@ use App\Orders\OrderRules;
 use App\Purchasing\ReceivePurchaseOrder;
 use App\Support\Demo;
 use App\Support\Money;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\TenantRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -95,7 +96,7 @@ class PurchasingController extends Controller
                 'number' => 'PO-'.Sequence::next('purchase_orders'),
                 'supplier_id' => $supplier->id,
                 'location_id' => $data['location_id'],
-                'expected_on' => $supplier->lead_days ? now()->addDays($supplier->lead_days)->toDateString() : null,
+                'expected_on' => $supplier->lead_days ? BusinessDay::today()->addDays($supplier->lead_days)->toDateString() : null,
                 'created_by' => $request->user()->id,
             ]);
 

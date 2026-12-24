@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DocumentKind;
 use App\Tenancy\BelongsToTenant;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -45,6 +46,6 @@ class CustomerDocument extends Model
 
     public function isCurrent(): bool
     {
-        return $this->expires_on === null || ! $this->expires_on->isPast();
+        return $this->expires_on === null || $this->expires_on->toDateString() >= BusinessDay::today()->toDateString();
     }
 }

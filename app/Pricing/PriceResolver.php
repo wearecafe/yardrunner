@@ -9,6 +9,7 @@ use App\Models\PriceListCategoryRule;
 use App\Models\PriceListItem;
 use App\Models\Product;
 use App\Models\ProductUnit;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 
 /**
@@ -39,7 +40,7 @@ class PriceResolver
         ?CarbonImmutable $on = null,
     ): ResolvedPrice {
         $unit ??= $product->baseUnit;
-        $on ??= CarbonImmutable::today();
+        $on ??= BusinessDay::today();
         $factor = $unit !== null ? (float) $unit->factor : 1.0;
         $isBase = $unit === null || $unit->is_base;
         $retail = $unit !== null ? $unit->price_cents : $product->price_cents;

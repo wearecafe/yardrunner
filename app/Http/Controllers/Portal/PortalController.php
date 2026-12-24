@@ -27,6 +27,7 @@ use App\Portal\MaterialCalculator;
 use App\Receivables\PalletLedger;
 use App\Receivables\ReturnsSettings;
 use App\Receivables\Statement;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\CurrentTenant;
 use App\Tenancy\TenantRule;
 use Dompdf\Dompdf;
@@ -242,7 +243,7 @@ class PortalController extends Controller
             'stoppable_id' => $org->id,
             'kind' => 'pallet_pickup',
             'status' => StopStatus::Unscheduled,
-            'date' => now()->addDay()->toDateString(),
+            'date' => BusinessDay::today()->addDay()->toDateString(),
             'address' => $site?->address() ?? ['line1' => $org->address_line1, 'city' => $org->city, 'postal_code' => $org->postal_code],
             'needs' => "Pick up {$data['count']} pallets".(filled($data['notes'] ?? null) ? " · {$data['notes']}" : '')." · asked by {$customer->full_name}",
             'duration_minutes' => 30,

@@ -10,6 +10,7 @@ use App\Models\Rental;
 use App\Models\StockLevel;
 use App\Onboarding\Setup;
 use App\Support\Demo;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +20,7 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): Response
     {
-        $today = now()->startOfDay();
+        $today = BusinessDay::startedAt();
         $tenant = CurrentTenant::get();
         $user = $request->user();
         // Their yards' orders, rentals and stock.

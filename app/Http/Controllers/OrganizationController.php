@@ -18,6 +18,7 @@ use App\Models\PriceList;
 use App\Models\Product;
 use App\Receivables\PalletLedger;
 use App\Support\Money;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\TenantRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,7 +86,7 @@ class OrganizationController extends Controller
             'account' => [
                 'pallets_out' => app(PalletLedger::class)->outstanding($organization),
                 'credit_cents' => (int) CreditNote::query()->where('organization_id', $organization->id)->where('status', 'open')->get()->sum(fn ($c) => $c->remainingCents()),
-                'overdue_cents' => (int) Invoice::query()->with('order')->where('organization_id', $organization->id)->where('status', 'open')->whereDate('due_on', '<', now()->toDateString())->get()->sum(fn ($i) => $i->balanceCents()),
+                'overdue_cents' => (int) Invoice::query()->with('order')->where('organization_id', $organization->id)->where('status', 'open')->whereDate('due_on', '<', BusinessDay::today()->toDateString())->get()->sum(fn ($i) => $i->balanceCents()),
             ],
             'contacts' => $organization->contacts->sortBy('first_name')->values()->map(fn (Customer $customer) => [
                 'id' => $customer->id,

@@ -17,12 +17,11 @@ use App\Models\ProductUnit;
 use App\Models\StockLevel;
 use App\Orders\AddOrderLine;
 use App\Orders\ConfirmOrder;
+use App\Orders\CounterQuote;
 use App\Orders\CreateOrder;
 use App\Orders\FulfillOrder;
 use App\Orders\OrderRules;
 use App\Payments\RecordPayment;
-use App\Pricing\PriceResolver;
-use App\Support\Demo;
 use App\Support\Money;
 use App\Tenancy\CurrentTenant;
 use App\Tenancy\TenantRule;
@@ -30,6 +29,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -80,29 +80,42 @@ class CounterController extends Controller
             'organizations' => Organization::query()->orderBy('name')->get(['id', 'name', 'account_number', 'credit_hold']),
             'customers' => Customer::query()->orderBy('first_name')->get(['id', 'organization_id', 'first_name', 'last_name', 'phone']),
             'tenders' => PaymentTender::manualOptions(),
-            'taxRate' => config('yardrunner.tax.driver') === 'flat' || Demo::isCurrentTenant() ? (float) config('yardrunner.tax.flat_rate', 0.13) : null,
+            'canOverrideCredit' => Gate::allows('override-credit'),
         ]);
     }
 
     /**
-     * Prices for an account, so the cart shows what they'll pay.
+     * What the cart comes to as it's rung up: account prices, fees, tax and
+     * deposits, so the cashier takes the amount the sale records.
      */
-    public function prices(Request $request, PriceResolver $prices): JsonResponse
+    public function prices(Request $request, CounterQuote $quote): JsonResponse
     {
-        $org = $request->filled('organization_id') ? Organization::query()->find($request->integer('organization_id')) : null;
-        $out = [];
+        $location = $request->filled('location_id')
+            ? YardScope::locations($request->user())->findOrFail($request->integer('location_id'))
+            : $this->yard($request);
+        $organization = $request->filled('organization_id') ? Organization::query()->findOrFail($request->integer('organization_id')) : null;
+        $lines = [];
 
-        foreach ((array) $request->input('lines', []) as $i => $line) {
-            $product = Product::query()->find((int) ($line['product_id'] ?? 0));
-            $unit = isset($line['product_unit_id']) ? ProductUnit::query()->find((int) $line['product_unit_id']) : null;
+        foreach (array_slice((array) $request->input('lines', []), 0, 60, true) as $i => $line) {
+            $line = (array) $line;
+            $quantity = $line['quantity'] ?? null;
+
+            if (! is_numeric($quantity) || (float) $quantity <= 0 || (float) $quantity > 999999) {
+                continue;
+            }
+
+            $product = Product::query()->with('units')->find((int) ($line['product_id'] ?? 0));
 
             if ($product !== null) {
-                $resolved = $prices->unitPrice($product, $org, (float) ($line['quantity'] ?? 1), $unit);
-                $out[$i] = ['price_cents' => $resolved->cents, 'source' => $resolved->source];
+                $lines[(int) $i] = [
+                    'product' => $product,
+                    'unit' => isset($line['product_unit_id']) ? $product->units->firstWhere('id', (int) $line['product_unit_id']) : null,
+                    'quantity' => (string) $quantity,
+                ];
             }
         }
 
-        return response()->json($out);
+        return response()->json($quote->handle($location, $organization, $lines));
     }
 
     public function store(Request $request): RedirectResponse
@@ -121,7 +134,9 @@ class CounterController extends Controller
             'tendered' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'reference' => ['nullable', 'string', 'max:255'],
             'override_reason' => ['nullable', 'string', 'max:255'],
-        ]);
+            // What the till showed. A sale never records a different amount.
+            'expected_total_cents' => ['nullable', 'integer', 'min:0'],
+        ], attributes: ['lines.*.quantity' => 'quantity']);
 
         $user = $request->user();
 
@@ -150,7 +165,11 @@ class CounterController extends Controller
             app(ConfirmOrder::class)->handle($order->refresh(), $settlement, $user, $data['override_reason'] ?? null);
             $order->refresh();
 
-            if ($settlement === Settlement::Prepaid) {
+            if (isset($data['expected_total_cents']) && (int) $data['expected_total_cents'] !== $order->amountDueCents()) {
+                OrderRules::fail('The total is now '.Money::format($order->amountDueCents()).'. Check it with the customer, then try again.', 'total');
+            }
+
+            if ($settlement === Settlement::Prepaid && $order->balanceCents() > 0) {
                 $due = $order->balanceCents();
                 $tender = PaymentTender::from((string) $data['tender']);
 

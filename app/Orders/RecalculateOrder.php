@@ -7,6 +7,7 @@ use App\Fulfillment\DeliveryPricer;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Pricing\PriceResolver;
+use App\Receivables\PalletCount;
 use App\Receivables\ReturnsSettings;
 use App\Support\Money;
 use App\Tax\TaxCalculator;
@@ -36,10 +37,10 @@ class RecalculateOrder
         // A sent quote holds its prices until it expires.
         $reprice = $order->isDraft() && ! $order->pricesLocked();
         $returns = ReturnsSettings::for($order->tenant);
-        $palletFee = $returns->palletDeposits && $order->location->pallet_deposits ? $returns->palletDepositCents : 0;
+        $palletFee = $returns->palletDepositAt($order->location);
         // The non-refundable usage fee. Once prices are fixed, a line keeps
         // the rate it was charged even if the setting changes later.
-        $usageFee = $returns->palletUsageFees && $order->location->pallet_usage_fees ? $returns->palletUsageFeeCents : 0;
+        $usageFee = $returns->palletUsageFeeAt($order->location);
 
         foreach ($order->lines as $line) {
             $line->unit_factor = $line->productUnit !== null ? $line->productUnit->factor : ($line->unit_factor ?: '1');
@@ -63,11 +64,11 @@ class RecalculateOrder
             // Rental deposits per unit; for sales, a container deposit (bulk
             // bags) per unit sold plus a deposit on each pallet it ships on.
             $line->pallets = $order->isRental() || ! $palletFee || ! $line->product?->pallet_deposit ? 0 : $this->pallets($line);
+            $line->container_deposit_cents = $order->isRental() || $line->product === null ? 0 : Money::extend($line->quantity, $line->productUnit !== null ? $line->productUnit->deposit_cents : 0);
             $line->deposit_cents = match (true) {
                 $line->product === null => 0,
                 $order->isRental() => Money::extend($line->quantity, $line->product->deposit_cents),
-                default => Money::extend($line->quantity, $line->productUnit !== null ? $line->productUnit->deposit_cents : 0)
-                    + $line->pallets * $palletFee,
+                default => $line->container_deposit_cents + $line->pallets * $palletFee,
             };
             $feeEach = $reprice || $line->fee_pallets <= 0 ? $usageFee : intdiv($line->pallet_fee_cents, $line->fee_pallets);
             $line->fee_pallets = $order->isRental() || ! $feeEach || ! $line->product?->pallet_usage_fee ? 0 : $this->pallets($line);
@@ -115,22 +116,8 @@ class RecalculateOrder
         return $order;
     }
 
-    /**
-     * Pallets a line ships on, for the deposit and the usage fee. Each line
-     * counts on its own, so loose layers ship on (and pay for) one more.
-     */
     private function pallets(OrderLine $line): int
     {
-        $product = $line->product;
-
-        if ($product === null) {
-            return 0;
-        }
-
-        $perPallet = (float) ($product->per_pallet ?? 0);
-
-        return $perPallet > 0
-            ? (int) ceil($line->baseQuantity() / $perPallet - 1e-9)
-            : (int) ceil((float) $line->quantity - 1e-9);
+        return $line->product === null ? 0 : PalletCount::for($line->product, (float) $line->quantity, $line->baseQuantity());
     }
 }

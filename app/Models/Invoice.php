@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Accounting\QuickBooks\SendsToQuickBooks;
 use App\Enums\PaymentTerms;
 use App\Tenancy\BelongsToTenant;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -75,7 +76,8 @@ class Invoice extends Model
 
     public function daysOverdue(?CarbonImmutable $on = null): int
     {
-        $on ??= CarbonImmutable::today();
+        // Compared as dates, whatever zone the day was worked out in.
+        $on = $on !== null ? CarbonImmutable::parse($on->toDateString()) : BusinessDay::today();
 
         return $this->due_on->lessThan($on) ? (int) $this->due_on->diffInDays($on) : 0;
     }

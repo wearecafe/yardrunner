@@ -10,6 +10,7 @@ use App\Enums\OrderType;
 use App\Enums\PaymentStatus;
 use App\Enums\Settlement;
 use App\Tenancy\BelongsToTenant;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -260,7 +261,13 @@ class Order extends Model implements HasYard
 
     public function quoteExpired(): bool
     {
-        return $this->isQuote() && $this->quote_expires_on !== null && $this->quote_expires_on->endOfDay()->isPast();
+        return $this->isQuote() && $this->quote_expires_on !== null && $this->quote_expires_on->toDateString() < BusinessDay::today($this->tenant)->toDateString();
+    }
+
+    /** Some of it has left the yard. */
+    public function hasShipped(): bool
+    {
+        return $this->lines()->where('shipped_quantity', '>', 0)->exists();
     }
 
     /**

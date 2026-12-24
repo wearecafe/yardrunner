@@ -133,6 +133,9 @@ class Product extends Model
         };
     }
 
+    /** Hidden from pages for people without See costs and margins. */
+    public const COSTS = ['cost_cents', 'previous_cost_cents', 'cost_changed_at'];
+
     protected function casts(): array
     {
         return [

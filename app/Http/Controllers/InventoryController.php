@@ -13,8 +13,10 @@ use App\Models\StockLevel;
 use App\Models\StockLot;
 use App\Models\StockMovement;
 use App\Purchasing\CycleCounting;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -114,7 +116,7 @@ class InventoryController extends Controller
             'stats' => [
                 'low' => $levels->filter(fn (StockLevel $l) => $l->reorder_point !== null && (float) $l->on_hand - (float) ($committed["{$l->product_id}:{$l->location_id}"] ?? 0) <= (float) $l->reorder_point)->count(),
                 'pallets_out' => (int) ($yards === null ? PalletMovement::query() : PalletMovement::query()->whereIn('location_id', $yards))->sum('quantity'),
-                'arriving' => YardScope::apply(PurchaseOrder::query(), $user)->whereIn('status', ['sent', 'partial'])->whereBetween('expected_on', [now()->startOfWeek()->toDateString(), now()->endOfWeek()->toDateString()])->count(),
+                'arriving' => YardScope::apply(PurchaseOrder::query(), $user)->whereIn('status', ['sent', 'partial'])->whereBetween('expected_on', [BusinessDay::today()->startOfWeek()->toDateString(), BusinessDay::today()->endOfWeek()->toDateString()])->count(),
                 'variance' => CycleCounting::varianceSince($since, $yards),
             ],
             'locations' => $locations,
@@ -133,7 +135,8 @@ class InventoryController extends Controller
                 ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
                 ->latest('id')
                 ->limit(15)
-                ->get(),
+                ->get()
+                ->makeHidden(Gate::allows('see-costs') ? [] : ['unit_cost_cents']),
         ]);
     }
 

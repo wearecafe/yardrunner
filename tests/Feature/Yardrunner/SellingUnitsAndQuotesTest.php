@@ -165,7 +165,7 @@ class SellingUnitsAndQuotesTest extends TestCase
         $order = $this->draft(null, ['customer_id' => $customer->id]);
         $this->post(route('orders.lines.store', $order), ['product_id' => $this->screenings->id, 'quantity' => 10]);
 
-        $this->post(route('orders.quote', $order), ['expires_on' => now()->addDays(14)->toDateString(), 'email' => false])->assertSessionHasNoErrors();
+        $this->post(route('orders.quote', $order), ['expires_on' => BusinessDay::today()->addDays(14)->toDateString(), 'email' => false])->assertSessionHasNoErrors();
         $order->refresh();
         $this->assertTrue($order->isQuote());
         $this->assertSame(1, $order->revision);
@@ -178,7 +178,7 @@ class SellingUnitsAndQuotesTest extends TestCase
         $this->assertSame(5_800, $order->lines()->value('unit_price_cents'));
 
         // ...and resending makes a revision.
-        $this->post(route('orders.quote', $order), ['expires_on' => now()->addDays(14)->toDateString(), 'email' => false]);
+        $this->post(route('orders.quote', $order), ['expires_on' => BusinessDay::today()->addDays(14)->toDateString(), 'email' => false]);
         $this->assertSame(2, $order->refresh()->revision);
         $this->assertSame(2, $order->revisions()->count());
 

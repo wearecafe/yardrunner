@@ -13,7 +13,7 @@ import type { Paginated } from '@/types';
 type Credit = {
     id: number;
     number: string;
-    kind: 'return' | 'pallets' | 'adjustment';
+    kind: 'return' | 'pallets' | 'adjustment' | 'unshipped';
     who: string;
     order_number: string | null;
     reason: string | null;
@@ -25,13 +25,13 @@ type Credit = {
 
 type Props = {
     credits: Paginated<Credit>;
-    organizations: { id: number; name: string; pallets_out: number }[];
-    customers: { id: number; name: string; pallets_out: number }[];
+    /** What each pallet they hold was charged, oldest first. */
+    organizations: { id: number; name: string; pallets_held: number[] }[];
+    customers: { id: number; name: string; pallets_held: number[] }[];
     locations: { id: number; name: string }[];
     settings: {
         restocking_percent: number;
         pallet_deposits: boolean;
-        pallet_deposit_cents: number;
         return_window_days: number;
     };
     palletsOut: number;
@@ -40,6 +40,7 @@ type Props = {
 const kinds: Record<Credit['kind'], string> = {
     return: 'Return',
     pallets: 'Pallets',
+    unshipped: 'Not shipped',
     adjustment: 'Adjustment',
 };
 
@@ -151,8 +152,8 @@ export default function Returns({
                     <Section
                         title="Pallets back"
                         description={
-                            settings.pallet_deposits
-                                ? `Credit ${formatMoney(settings.pallet_deposit_cents)} a pallet.`
+                            settings.pallet_deposits || palletsOut > 0
+                                ? 'Credit what each pallet was charged, oldest first.'
                                 : 'Pallet deposits are off.'
                         }
                         className="min-w-0 flex-[1_1_300px]"
@@ -191,27 +192,33 @@ export default function Returns({
                                     <option value="">Pick an account</option>
                                     <optgroup label="Accounts">
                                         {organizations
-                                            .filter((o) => o.pallets_out > 0)
+                                            .filter(
+                                                (o) =>
+                                                    o.pallets_held.length > 0,
+                                            )
                                             .map((o) => (
                                                 <option
                                                     key={o.id}
                                                     value={`o:${o.id}`}
                                                 >
-                                                    {o.name} ({o.pallets_out}{' '}
-                                                    out)
+                                                    {o.name} (
+                                                    {o.pallets_held.length} out)
                                                 </option>
                                             ))}
                                     </optgroup>
                                     <optgroup label="Walk-ins">
                                         {customers
-                                            .filter((c) => c.pallets_out > 0)
+                                            .filter(
+                                                (c) =>
+                                                    c.pallets_held.length > 0,
+                                            )
                                             .map((c) => (
                                                 <option
                                                     key={c.id}
                                                     value={`c:${c.id}`}
                                                 >
-                                                    {c.name} ({c.pallets_out}{' '}
-                                                    out)
+                                                    {c.name} (
+                                                    {c.pallets_held.length} out)
                                                 </option>
                                             ))}
                                     </optgroup>
@@ -228,7 +235,7 @@ export default function Returns({
                                         required
                                         inputMode="numeric"
                                         value={form.data.count}
-                                        max={picked?.pallets_out}
+                                        max={picked?.pallets_held.length}
                                         onChange={(e) =>
                                             form.setData(
                                                 'count',
@@ -260,17 +267,16 @@ export default function Returns({
                                 <p className="text-sm text-muted-foreground">
                                     Credit{' '}
                                     {formatMoney(
-                                        Number(form.data.count) *
-                                            settings.pallet_deposit_cents,
+                                        picked.pallets_held
+                                            .slice(0, Number(form.data.count))
+                                            .reduce((sum, c) => sum + c, 0),
                                     )}{' '}
                                     to {picked.name}.
                                 </p>
                             )}
                             <Button
                                 type="submit"
-                                disabled={
-                                    form.processing || !settings.pallet_deposits
-                                }
+                                disabled={form.processing || palletsOut === 0}
                             >
                                 Credit pallets
                             </Button>

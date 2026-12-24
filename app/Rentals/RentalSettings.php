@@ -3,6 +3,7 @@
 namespace App\Rentals;
 
 use App\Models\Tenant;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\CurrentTenant;
 
 /**
@@ -25,6 +26,7 @@ final readonly class RentalSettings
         public int $reminderHoursBeforeReturn = 24,
         public string $openingTime = '07:00',
         public string $closingTime = '17:00',
+        public string $timezone = 'America/Toronto',
     ) {}
 
     public static function current(): self
@@ -45,6 +47,7 @@ final readonly class RentalSettings
             reminderHoursBeforeReturn: (int) ($values['reminder_hours_before_return'] ?? 24),
             openingTime: (string) ($values['opening_time'] ?? '07:00'),
             closingTime: (string) ($values['closing_time'] ?? '17:00'),
+            timezone: BusinessDay::timezone($tenant),
         );
     }
 

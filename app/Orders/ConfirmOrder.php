@@ -12,6 +12,7 @@ use App\Enums\Settlement;
 use App\Enums\StopStatus;
 use App\Models\Order;
 use App\Models\User;
+use App\Payments\ApplyPayments;
 use App\Receivables\IssueInvoice;
 use App\Tax\TaxCalculationFailed;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,10 @@ class ConfirmOrder
         }
 
         if ($settlement === Settlement::Account && $order->customer !== null && $order->organization_id !== null) {
+            if (! $order->customer->buysFor($order->organization_id)) {
+                OrderRules::fail("{$order->customer->full_name} isn’t a contact on this account. Pick one of its contacts, or leave the contact off.");
+            }
+
             $membership = $order->customer->membershipIn($order->organization_id);
 
             if ($membership !== null && ! $membership->can_charge_account) {
@@ -92,6 +97,10 @@ class ConfirmOrder
             // What each line cost, fixed with the invoice for the profit report.
             app(RecordLineCosts::class)->handle($order);
             app(IssueInvoice::class)->forOrder($order);
+
+            if ($order->amountDueCents() === 0) {
+                app(ApplyPayments::class)->handle($order);
+            }
         }
 
         // Deliveries go on the dispatch board to plan a truck.

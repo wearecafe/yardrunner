@@ -50,6 +50,7 @@ type Props = {
             unit: string;
             unit_price_cents: number;
             line_total_cents: number;
+            deposit_cents: number;
             restock: boolean;
         }[];
     };
@@ -153,7 +154,14 @@ export default function CreditNotePage({
                 <div className="flex flex-wrap items-start gap-5">
                     <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
                         {credit.lines.length > 0 && (
-                            <Section title="Returned" flush>
+                            <Section
+                                title={
+                                    credit.kind === 'unshipped'
+                                        ? 'Cancelled before shipping'
+                                        : 'Returned'
+                                }
+                                flush
+                            >
                                 <Table>
                                     <thead>
                                         <tr>
@@ -172,13 +180,21 @@ export default function CreditNotePage({
                                                     {unitLabel(l.unit)}
                                                 </Td>
                                                 <Td>
-                                                    {l.restock
-                                                        ? 'Restocked'
-                                                        : 'Written off'}
+                                                    {credit.kind === 'unshipped'
+                                                        ? 'Never shipped'
+                                                        : l.restock
+                                                          ? 'Restocked'
+                                                          : l.line_total_cents ===
+                                                                  0 &&
+                                                              l.deposit_cents >
+                                                                  0
+                                                            ? 'Empty container'
+                                                            : 'Written off'}
                                                 </Td>
                                                 <Td numeric>
                                                     {formatMoney(
-                                                        l.line_total_cents,
+                                                        l.line_total_cents +
+                                                            l.deposit_cents,
                                                     )}
                                                 </Td>
                                             </tr>
@@ -218,8 +234,9 @@ export default function CreditNotePage({
                                 {credit.pallet_fee_cents > 0 && (
                                     <>
                                         <dt className="text-muted-foreground">
-                                            Pallet usage fees (full pallets
-                                            back)
+                                            {credit.kind === 'unshipped'
+                                                ? 'Pallet usage fees'
+                                                : 'Pallet usage fees (full pallets back)'}
                                         </dt>
                                         <dd className="figure text-right">
                                             {formatMoney(

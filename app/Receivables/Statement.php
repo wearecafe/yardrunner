@@ -59,7 +59,7 @@ class Statement
             // Refunded payments show what's left of them; fully refunded ones drop off.
             ->map(fn (Payment $p) => [
                 'id' => $p->id,
-                'date' => $p->succeeded_at?->toDateString(),
+                'date' => $p->succeeded_at?->setTimezone($on->getTimezone())->toDateString(),
                 'order_number' => $p->order->number,
                 'tender' => $p->tender->label(),
                 'reference' => $p->reference,
@@ -91,7 +91,8 @@ class Statement
                 'name' => $organization->name,
                 'account_number' => $organization->account_number,
                 'email' => $organization->email,
-                'address' => array_filter([$organization->address_line1, $organization->address_line2, trim(implode(' ', array_filter([$organization->city, $organization->region, $organization->postal_code])))]),
+                // A list, not a map: a missing second line must not leave a gap in the keys.
+                'address' => array_values(array_filter([$organization->address_line1, $organization->address_line2, trim(implode(' ', array_filter([$organization->city, $organization->region, $organization->postal_code])))])),
                 'terms' => $organization->payment_terms->label(),
                 'credit_limit_cents' => $organization->credit_limit_cents,
             ],

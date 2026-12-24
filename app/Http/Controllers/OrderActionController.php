@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
 use App\Orders\CancelOrder;
+use App\Orders\CancelRemainder;
 use App\Orders\ConfirmOrder;
 use App\Orders\FulfillOrder;
 use App\Orders\RefundAndCancel;
@@ -59,6 +60,19 @@ class OrderActionController extends Controller
         $cancel->handle($order);
 
         return $this->done("{$order->number} cancelled.");
+    }
+
+    /**
+     * An order that shipped in part: what went out stays invoiced, the rest
+     * is credited.
+     */
+    public function cancelRemainder(Request $request, Order $order, CancelRemainder $cancel): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $credit = $cancel->handle($order, $user);
+
+        return $this->done("The rest of {$order->number} is cancelled.".($credit !== null ? " Credit {$credit->number} for ".Money::format($credit->total_cents).'.' : ''));
     }
 
     public function recordPayment(Request $request, Order $order, RecordPayment $record): RedirectResponse

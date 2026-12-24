@@ -15,9 +15,15 @@ class CancelOrder
             OrderRules::fail('Only draft or confirmed orders can be cancelled.');
         }
 
+        if ($order->hasShipped()) {
+            OrderRules::fail('Some of this order has shipped. Cancel what’s left instead, so the shipped goods stay on the invoice.');
+        }
+
         if ($order->amount_paid_cents > 0) {
             OrderRules::fail('This order has payments. Refund them first, or use Refund and cancel.');
         }
+
+        self::dropPickLists($order);
 
         $order->status = OrderStatus::Cancelled;
         $order->cancelled_at = now();
@@ -33,5 +39,14 @@ class CancelOrder
         }
 
         return $order;
+    }
+
+    /**
+     * Pick lists that haven't left the yard go, so nobody loads a cancelled
+     * order.
+     */
+    public static function dropPickLists(Order $order): void
+    {
+        $order->shipments()->inYard()->get()->each->delete();
     }
 }

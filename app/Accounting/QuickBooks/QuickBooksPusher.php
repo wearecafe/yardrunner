@@ -10,6 +10,7 @@ use App\Enums\RentalPaymentKind;
 use App\Enums\RentalStatus;
 use App\Enums\RentalTender;
 use App\Models\CreditNote;
+use App\Models\CreditNoteLine;
 use App\Models\Customer;
 use App\Models\Integration;
 use App\Models\Invoice;
@@ -23,6 +24,7 @@ use App\Models\QuickBooksSync;
 use App\Models\Refund;
 use App\Models\Rental;
 use App\Models\RentalPayment;
+use App\Tax\ReverseSalesTax;
 use App\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -366,13 +368,26 @@ class QuickBooksPusher
         $net = 0;
 
         foreach ($credit->lines as $line) {
+            if ($line->line_total_cents === 0) {
+                continue; // an empty container back: its deposit goes on the deposits line
+            }
+
             $lines[] = $this->line($this->productItem($line->product, $line->description), $line->description, $line->line_total_cents, (float) $line->quantity, $line->tax_cents > 0 ? $code : $exemptCode);
             $net += $line->tax_cents > 0 ? $line->line_total_cents : 0;
         }
 
         if ($credit->restocking_fee_cents > 0) {
-            $lines[] = $this->line($this->serviceItem('restocking'), 'Restocking fee', -$credit->restocking_fee_cents, 1, $code);
-            $net -= $code === $exemptCode ? 0 : $credit->restocking_fee_cents;
+            // Taxed on taxed goods only, so a mixed return can need two lines.
+            $shares = ReverseSalesTax::restockingFees($credit);
+            $taxed = $code === $exemptCode ? 0 : (int) $credit->lines->filter(fn (CreditNoteLine $l) => $l->tax_cents > 0)->sum(fn (CreditNoteLine $l) => $shares[$l->id] ?? 0);
+
+            foreach ([[$taxed, $code], [$credit->restocking_fee_cents - $taxed, $exemptCode]] as [$cents, $feeCode]) {
+                if ($cents > 0) {
+                    $lines[] = $this->line($this->serviceItem('restocking'), 'Restocking fee', -$cents, 1, $feeCode);
+                }
+            }
+
+            $net -= $taxed;
         }
 
         if ($credit->kind === 'adjustment' && $credit->lines->isEmpty()) {
@@ -383,7 +398,7 @@ class QuickBooksPusher
         if ($credit->pallet_fee_cents > 0) {
             // The fee was taxed like the goods it came with, so it's credited the same way.
             $feeTaxed = $credit->tax_cents > 0;
-            $lines[] = $this->line($this->serviceItem('pallet_fee'), 'Pallet usage fee, full pallets returned', $credit->pallet_fee_cents, 1, $feeTaxed ? $code : $exemptCode);
+            $lines[] = $this->line($this->serviceItem('pallet_fee'), $credit->kind === CreditNote::UNSHIPPED ? 'Pallet usage fee, never shipped' : 'Pallet usage fee, full pallets returned', $credit->pallet_fee_cents, 1, $feeTaxed ? $code : $exemptCode);
             $net += $feeTaxed ? $credit->pallet_fee_cents : 0;
         }
 

@@ -119,7 +119,7 @@ class Availability
             }
 
             // Jump to the next day at opening time.
-            $candidate = $candidate->addDay()->startOfDay()->addHours(7);
+            $candidate = $candidate->setTimezone($this->timezone())->addDay()->startOfDay()->setTime(7, 0);
         }
 
         return null;

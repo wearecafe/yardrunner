@@ -200,7 +200,7 @@ class ReceivablesTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(2_260, Order::query()->latest('id')->firstOrFail()->balanceCents());
 
-        $this->getJson(route('counter.prices', ['organization_id' => $this->org->id, 'lines' => [['product_id' => $this->mortar->id, 'quantity' => 1]]]))->assertOk();
+        $this->getJson(route('counter.prices', ['organization_id' => $this->org->id, 'lines' => [['product_id' => $this->mortar->id, 'quantity' => 1]]]))->assertOk()->assertJsonStructure(['lines' => [['price_cents', 'source', 'total_cents']], 'tax_cents', 'deposit_cents', 'total_cents']);
         $this->get(route('returns.index'))->assertOk();
         $this->get(route('invoices.show', Order::query()->latest('id')->firstOrFail()->invoice))->assertOk();
         $this->get(route('organizations.show', $this->org))->assertOk();

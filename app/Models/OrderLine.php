@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Audit\Audited;
+use App\Support\Money;
 use App\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $line_total_cents
  * @property int $tax_cents
  * @property int $deposit_cents
+ * @property int $container_deposit_cents the part of the deposit on bulk bags and other containers
+ * @property string $returned_containers containers credited so far, with their goods or empty
  * @property int $pallet_fee_cents non-refundable pallet usage fees on the line, before tax
  * @property int $pallet_fee_tax_cents tax on the pallet usage fees
  * @property int $position
@@ -48,8 +51,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'order_id', 'product_id', 'product_unit_id', 'sku', 'description', 'quantity', 'unit',
-    'unit_factor', 'base_quantity', 'shipped_quantity', 'returned_quantity', 'pallets', 'fee_pallets', 'unit_price_cents', 'unit_cost_cents', 'cost_source', 'list_price_cents', 'periods', 'period_unit', 'price_overridden',
-    'price_source', 'category_rule_id', 'line_total_cents', 'tax_cents', 'deposit_cents', 'pallet_fee_cents', 'pallet_fee_tax_cents', 'position',
+    'unit_factor', 'base_quantity', 'shipped_quantity', 'returned_quantity', 'returned_containers', 'pallets', 'fee_pallets', 'unit_price_cents', 'unit_cost_cents', 'cost_source', 'list_price_cents', 'periods', 'period_unit', 'price_overridden',
+    'price_source', 'category_rule_id', 'line_total_cents', 'tax_cents', 'deposit_cents', 'container_deposit_cents', 'pallet_fee_cents', 'pallet_fee_tax_cents', 'position',
 ])]
 class OrderLine extends Model
 {
@@ -66,6 +69,7 @@ class OrderLine extends Model
             'base_quantity' => 'decimal:3',
             'shipped_quantity' => 'decimal:3',
             'returned_quantity' => 'decimal:3',
+            'returned_containers' => 'decimal:3',
             'pallets' => 'integer',
             'fee_pallets' => 'integer',
             'unit_price_cents' => 'integer',
@@ -76,6 +80,7 @@ class OrderLine extends Model
             'line_total_cents' => 'integer',
             'tax_cents' => 'integer',
             'deposit_cents' => 'integer',
+            'container_deposit_cents' => 'integer',
             'pallet_fee_cents' => 'integer',
             'pallet_fee_tax_cents' => 'integer',
             'position' => 'integer',
@@ -115,8 +120,42 @@ class OrderLine extends Model
     }
 
     /**
-     * The quantity in the product's base unit, which is what stock moves by.
+     * What the first part of the line was charged, before tax. The whole
+     * line is exactly its total, so parts returned or cancelled one after
+     * another never add up to more than was charged.
      */
+    public function amountFor(float $quantity): int
+    {
+        return $this->isWhole($quantity) ? $this->line_total_cents : Money::extend(max(0, $quantity), $this->unit_price_cents);
+    }
+
+    /** The tax on the first part of the line. */
+    public function taxFor(float $quantity): int
+    {
+        return $this->line_total_cents > 0
+            ? (int) round($this->tax_cents * $this->amountFor($quantity) / $this->line_total_cents)
+            : 0;
+    }
+
+    /** The container (bulk bag) deposit on the first part of the line. */
+    public function containerDepositFor(float $quantity): int
+    {
+        return $this->isWhole($quantity)
+            ? $this->container_deposit_cents
+            : (int) round($this->container_deposit_cents * max(0, $quantity) / (float) $this->quantity);
+    }
+
+    /** The deposit charged on each pallet the line ships on. */
+    public function palletDepositEach(): int
+    {
+        return $this->pallets > 0 ? intdiv(max(0, $this->deposit_cents - $this->container_deposit_cents), $this->pallets) : 0;
+    }
+
+    private function isWhole(float $quantity): bool
+    {
+        return $quantity + 1e-9 >= (float) $this->quantity;
+    }
+
     /**
      * What the line cost the yard, in cents: its base quantity at the cost
      * fixed when it was invoiced. Null when there's no cost to use.
@@ -128,6 +167,9 @@ class OrderLine extends Model
             : null;
     }
 
+    /**
+     * The quantity in the product's base unit, which is what stock moves by.
+     */
     public function baseQuantity(): float
     {
         return $this->base_quantity !== null

@@ -36,6 +36,11 @@ class ProductController extends Controller
             ->paginate(50)
             ->withQueryString();
 
+        // Costs stay out of the page itself, not just off the screen.
+        if (Gate::denies('see-costs')) {
+            $products->getCollection()->makeHidden(Product::COSTS);
+        }
+
         return Inertia::render('products/index', [
             'products' => $products,
             'filters' => $request->only('search', 'kind'),

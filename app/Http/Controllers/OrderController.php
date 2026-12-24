@@ -108,6 +108,11 @@ class OrderController extends Controller
             'creditOverrideUser:id,name',
         ]);
 
+        // What the yard paid stays out of the page itself, not just off the screen.
+        if (Gate::denies('see-costs')) {
+            $order->lines->makeHidden(['unit_cost_cents', 'cost_source']);
+        }
+
         $kind = $order->isRental() ? ProductKind::Rental : ProductKind::Sale;
 
         return Inertia::render('orders/show', [

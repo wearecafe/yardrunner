@@ -27,6 +27,8 @@ class ApplyPayments
 
         $order->amount_paid_cents = $paid;
         $order->payment_status = match (true) {
+            // Nothing to pay is paid: a free item, or an order fully credited.
+            $order->amountDueCents() <= 0 && ! $order->isDraft() => PaymentStatus::Paid,
             $paid <= 0 => PaymentStatus::Unpaid,
             $paid >= $order->amountDueCents() => PaymentStatus::Paid,
             default => PaymentStatus::Partial,

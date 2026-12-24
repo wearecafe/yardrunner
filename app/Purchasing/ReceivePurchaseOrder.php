@@ -9,6 +9,7 @@ use App\Models\PurchaseOrder;
 use App\Models\StockLot;
 use App\Models\User;
 use App\Orders\OrderRules;
+use App\Tenancy\BusinessDay;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -101,7 +102,7 @@ class ReceivePurchaseOrder
 
         return StockLot::query()->firstOrCreate(
             ['product_id' => $product->id, 'location_id' => $po->location_id, 'code' => $code],
-            ['received_on' => now()->toDateString()],
+            ['received_on' => BusinessDay::today()->toDateString()],
         );
     }
 }

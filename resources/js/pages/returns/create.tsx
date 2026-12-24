@@ -8,17 +8,16 @@ import { PageBody, PageHeader, Section } from '@/components/yard/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatMoney, formatQuantity, unitLabel } from '@/lib/format';
+import { lineCredit, returnCredit } from '@/lib/return-credit';
+import type { ReturnableLine, ReturnCondition } from '@/lib/return-credit';
 
-type Line = {
+type Line = ReturnableLine & {
     id: number;
     description: string;
     sku: string | null;
     unit: string;
-    unit_price_cents: number;
     shipped: string;
-    returned: string;
     returnable: string;
-    tax_rate: number;
 };
 
 type Props = {
@@ -40,36 +39,18 @@ export default function CreateReturn({
         lines: order.lines.map((l) => ({
             order_line_id: l.id,
             quantity: '',
-            restock: true,
+            condition: 'good' as ReturnCondition,
         })),
         reason: '',
         restocking_percent: String(restockingPercent),
         location_id: String(locations[0]?.id ?? ''),
     });
 
-    const totals = form.data.lines.reduce(
-        (acc, row, i) => {
-            const line = order.lines[i];
-            const amount = Math.round(
-                Number(row.quantity || 0) * line.unit_price_cents,
-            );
-            const tax = Math.round(amount * line.tax_rate);
-            acc.subtotal += amount;
-            acc.tax += tax;
-            acc.restockable += row.restock ? amount : 0;
-
-            return acc;
-        },
-        { subtotal: 0, tax: 0, restockable: 0 },
+    const totals = returnCredit(
+        order.lines,
+        form.data.lines,
+        form.data.restocking_percent,
     );
-    const fee = Math.round(
-        (totals.restockable * Number(form.data.restocking_percent || 0)) / 100,
-    );
-    const feeTax =
-        totals.subtotal > 0
-            ? Math.round((totals.tax * fee) / totals.subtotal)
-            : 0;
-    const credit = totals.subtotal - fee + totals.tax - feeTax;
     const errors = form.errors as Record<string, string>;
 
     return (
@@ -92,6 +73,15 @@ export default function CreateReturn({
                     className="grid gap-5"
                     onSubmit={(e) => {
                         e.preventDefault();
+                        form.transform((data) => ({
+                            ...data,
+                            lines: data.lines.map((row) => ({
+                                order_line_id: row.order_line_id,
+                                quantity: row.quantity,
+                                restock: row.condition === 'good',
+                                container_only: row.condition === 'container',
+                            })),
+                        }));
                         form.post(ReturnController.store.url(order.id));
                     }}
                 >
@@ -109,6 +99,7 @@ export default function CreateReturn({
                             <tbody>
                                 {order.lines.map((line, i) => {
                                     const row = form.data.lines[i];
+                                    const credit = lineCredit(line, row);
                                     const set = (patch: Partial<typeof row>) =>
                                         form.setData(
                                             'lines',
@@ -152,6 +143,9 @@ export default function CreateReturn({
                                                     disabled={
                                                         Number(
                                                             line.returnable,
+                                                        ) <= 0 &&
+                                                        Number(
+                                                            line.containers_out,
                                                         ) <= 0
                                                     }
                                                     value={row.quantity}
@@ -167,17 +161,11 @@ export default function CreateReturn({
                                             <Td>
                                                 <NativeSelect
                                                     aria-label="Condition"
-                                                    value={
-                                                        row.restock
-                                                            ? 'good'
-                                                            : 'damaged'
-                                                    }
+                                                    value={row.condition}
                                                     onChange={(e) =>
                                                         set({
-                                                            restock:
-                                                                e.target
-                                                                    .value ===
-                                                                'good',
+                                                            condition: e.target
+                                                                .value as ReturnCondition,
                                                         })
                                                     }
                                                     className="w-auto"
@@ -188,17 +176,20 @@ export default function CreateReturn({
                                                     <option value="damaged">
                                                         Damaged, write off
                                                     </option>
+                                                    {Number(
+                                                        line.containers_out,
+                                                    ) > 0 && (
+                                                        <option value="container">
+                                                            Empty container only
+                                                        </option>
+                                                    )}
                                                 </NativeSelect>
                                             </Td>
                                             <Td numeric>
                                                 {row.quantity
                                                     ? formatMoney(
-                                                          Math.round(
-                                                              Number(
-                                                                  row.quantity,
-                                                              ) *
-                                                                  line.unit_price_cents,
-                                                          ),
+                                                          credit.goods +
+                                                              credit.deposit,
                                                       )
                                                     : '—'}
                                             </Td>
@@ -279,29 +270,50 @@ export default function CreateReturn({
                             <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
                                 <dt className="text-muted-foreground">Goods</dt>
                                 <dd className="figure text-right">
-                                    {formatMoney(totals.subtotal)}
+                                    {formatMoney(totals.goods)}
                                 </dd>
                                 <dt className="text-muted-foreground">
                                     Restocking fee
                                 </dt>
                                 <dd className="figure text-right">
-                                    −{formatMoney(fee)}
+                                    −{formatMoney(totals.fee)}
                                 </dd>
                                 <dt className="text-muted-foreground">Tax</dt>
                                 <dd className="figure text-right">
-                                    {formatMoney(totals.tax - feeTax)}
+                                    {formatMoney(totals.tax)}
                                 </dd>
+                                {totals.palletFee > 0 && (
+                                    <>
+                                        <dt className="text-muted-foreground">
+                                            Pallet usage fees
+                                        </dt>
+                                        <dd className="figure text-right">
+                                            {formatMoney(totals.palletFee)}
+                                        </dd>
+                                    </>
+                                )}
+                                {totals.deposit > 0 && (
+                                    <>
+                                        <dt className="text-muted-foreground">
+                                            Container deposits
+                                        </dt>
+                                        <dd className="figure text-right">
+                                            {formatMoney(totals.deposit)}
+                                        </dd>
+                                    </>
+                                )}
                                 <dt className="border-t border-border pt-2 font-semibold">
                                     Credit
                                 </dt>
                                 <dd className="figure border-t border-border pt-2 text-right font-semibold">
-                                    {formatMoney(credit)}
+                                    {formatMoney(totals.total)}
                                 </dd>
                             </dl>
                             <Button
                                 type="submit"
                                 disabled={
-                                    form.processing || totals.subtotal <= 0
+                                    form.processing ||
+                                    totals.goods + totals.deposit <= 0
                                 }
                             >
                                 Issue credit note

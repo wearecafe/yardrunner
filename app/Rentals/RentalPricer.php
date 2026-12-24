@@ -34,8 +34,8 @@ class RentalPricer
 
     public function quote(Product $product, DateTimeInterface $start, DateTimeInterface $end): RentalQuote
     {
-        $start = CarbonImmutable::instance($start);
-        $end = CarbonImmutable::instance($end);
+        $start = $this->wallClock($start);
+        $end = $this->wallClock($end);
 
         $minutes = max(0, (int) $start->diffInMinutes($end, false) - self::GRACE_MINUTES);
         $hours = max(1, (int) ceil($minutes / 60));
@@ -151,6 +151,16 @@ class RentalPricer
         uksort($periods, fn (string $a, string $b) => $order[$a] <=> $order[$b]);
 
         return [$cost[$hours] === PHP_INT_MAX ? 0 : $cost[$hours], $periods];
+    }
+
+    /**
+     * The time on the yard's clock, whatever zone it came in. Rentals are
+     * saved in UTC, where a Friday evening is already Saturday. Counting on
+     * the wall clock also keeps 9 to 9 one day when the clocks change.
+     */
+    private function wallClock(DateTimeInterface $at): CarbonImmutable
+    {
+        return CarbonImmutable::instance($at)->setTimezone($this->settings->timezone)->shiftTimezone('UTC');
     }
 
     private function isWeekend(CarbonImmutable $start, CarbonImmutable $end): bool

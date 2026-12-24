@@ -8,6 +8,7 @@ use App\Notifications\QuoteMessage;
 use App\Support\Demo;
 use App\Support\Money;
 use App\Tax\TaxCalculationFailed;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -44,7 +45,7 @@ class SendQuote
         DB::transaction(function () use ($order, $user, $expiresOn) {
             $order->forceFill([
                 'quoted_at' => now(),
-                'quote_expires_on' => ($expiresOn ?? CarbonImmutable::today()->addDays(self::DEFAULT_DAYS))->toDateString(),
+                'quote_expires_on' => ($expiresOn ?? BusinessDay::today($order->tenant)->addDays(self::DEFAULT_DAYS))->toDateString(),
                 'revision' => $order->revision + 1,
                 'quote_token' => $order->quote_token ?? Str::random(40),
                 'quote_accepted_at' => null,

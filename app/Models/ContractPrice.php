@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Audit\Audited;
 use App\Tenancy\BelongsToTenant;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,7 +80,7 @@ class ContractPrice extends Model
 
     public function inEffect(?CarbonImmutable $on = null): bool
     {
-        $on ??= CarbonImmutable::today();
+        $on ??= BusinessDay::today();
 
         return ($this->starts_on === null || $this->starts_on->lessThanOrEqualTo($on))
             && ($this->ends_on === null || $this->ends_on->greaterThanOrEqualTo($on));

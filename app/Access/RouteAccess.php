@@ -59,7 +59,7 @@ final class RouteAccess
                 'dashboard',
                 'counter.*',
                 'orders.index', 'orders.create', 'orders.store', 'orders.show', 'orders.update', 'orders.destroy',
-                'orders.lines.*', 'orders.confirm', 'orders.fulfill', 'orders.cancel', 'orders.payments.store', 'orders.payment-link', 'orders.quote',
+                'orders.lines.*', 'orders.confirm', 'orders.fulfill', 'orders.cancel', 'orders.cancel-rest', 'orders.payments.store', 'orders.payment-link', 'orders.quote',
                 // Refunds up to their role's limit; above it, someone approves.
                 'orders.payments.refund', 'orders.refund-and-cancel',
                 'orders.returns.*', 'returns.index', 'credit-notes.*', 'pallet-returns.store',
