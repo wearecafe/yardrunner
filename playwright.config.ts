@@ -32,7 +32,7 @@ export default defineConfig({
     },
     webServer: {
         // PHP's own server, one process: extra workers outlive the run.
-        command: `exec php -S 127.0.0.1:${port} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
+        command: `exec php -q -S 127.0.0.1:${port} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
         cwd: 'public',
         url: `http://127.0.0.1:${port}/up`,
         reuseExistingServer: false,

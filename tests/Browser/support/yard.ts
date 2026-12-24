@@ -40,6 +40,8 @@ export type Persona =
     | 'Sam Rinaldi';
 
 export async function signIn(page: Page, name: Persona): Promise<void> {
+    // Leave first: a request still in flight would sign the last person back in.
+    await page.goto('about:blank');
     await page.context().clearCookies();
     await page.goto('/demo');
     await page.getByRole('button', { name }).click();
