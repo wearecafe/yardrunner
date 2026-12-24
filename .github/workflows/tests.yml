@@ -159,6 +159,7 @@ jobs:
 
       # Chrome comes with the runner. A failure is annotated on the PR.
       - name: Browser run
+        timeout-minutes: 6
         run: npm run test:browser
 
   # Any advisory in a PHP or npm dependency fails the build
