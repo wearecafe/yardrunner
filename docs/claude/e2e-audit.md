@@ -45,6 +45,20 @@ run by a test. Testing them found:
 | Files      | Any staff member with the link could open a licence; an upload kept the ending it came with                          | `FileController`, `Files::storeUpload`                 | `PrivateFilesTest`     |
 | Purchasing | Purchase orders weren't limited to a person's yards                                                                  | `PurchaseOrder` is `HasYard`                           | `EverydaySettingsTest` |
 
+## Third pass: the main flows in a browser
+
+Building the browser runs ([browser-tests.md](browser-tests.md)) found:
+
+- **Rentals:** "Record counter payment" on a reserved rental reloaded the
+  page and saved nothing, so a cash customer couldn't be checked out. Its
+  form sat inside the rental's own form. Every screen was then checked for
+  the same mistake; there were no others.
+- **Rentals:** the amount to record stayed at the old balance after a
+  price change or part payment.
+- **Forms:** some messages named fields by their input names ("The
+  delivery address.line1 field is required."). Plain names are in
+  `lang/en/validation.php`, and `FieldNamesTest` keeps them complete.
+
 ## Records made before this
 
 Nothing already saved was changed, except that existing order lines had
@@ -54,6 +68,8 @@ their container deposits filled in. Records that may need a look:
   evening (opening one that hasn't gone out and saving it re-prices it);
 - part-shipped orders that were cancelled (their invoices are void);
 - pallet balances on accounts whose orders shipped in several loads;
+- reserved rentals still showing a balance, where cash was taken at the
+  counter but couldn't be recorded;
 - reservations that were edited or dragged and may share a unit;
 - accounts Sales created, for credit limits nobody approved;
 - delivery zones typed with full postal codes (saving the zone again with

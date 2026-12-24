@@ -107,6 +107,61 @@ jobs:
             fi
           done
 
+  # The till, returns, rentals and deliveries, used in Chrome as the demo
+  # yard's people (docs/claude/browser-tests.md).
+  browser:
+    name: Browser run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: browser
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -ppassword" --health-interval 5s --health-timeout 5s --health-retries 20
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: browser
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+          extensions: pdo_mysql
+          # The action turns PHP's JIT on, which crashes on a sale
+          # (docs/claude/laravel-cloud.md).
+          ini-values: opcache.jit=disable, opcache.jit_buffer_size=0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Setup Application
+        run: composer setup
+
+      # Chrome comes with the runner. A failure is annotated on the PR.
+      - name: Browser run
+        timeout-minutes: 6
+        run: npm run test:browser
+
   # Any advisory in a PHP or npm dependency fails the build
   # (docs/claude/decisions/2026-11-27-dependency-audits.md).
   audit:

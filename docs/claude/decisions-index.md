@@ -23,6 +23,7 @@
 | Backlog                                           | [gap-list.md](gap-list.md)                                                                         | Not built                                           |                                           |                    |
 | Market research                                   | [competitive-research.md](competitive-research.md)                                                 | Reference                                           |                                           |                    |
 | End-to-end audit, Dec 2026                        | [e2e-audit.md](e2e-audit.md)                                                                       | Built                                               | Yes (Cancel the rest; costs in page data) | PAY-2, TAX-2, RN-1 |
+| Browser runs of the main flows                    | [browser-tests.md](browser-tests.md)                                                               | Built                                               | No                                        |                    |
 
 ## Reference docs
 
