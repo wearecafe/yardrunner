@@ -145,6 +145,9 @@ jobs:
           tools: composer:v2
           coverage: none
           extensions: pdo_mysql
+          # The action turns PHP's JIT on, which crashes on a sale
+          # (docs/claude/laravel-cloud.md).
+          ini-values: opcache.jit=disable, opcache.jit_buffer_size=0
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

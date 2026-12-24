@@ -101,3 +101,9 @@ and can't change account or business settings. The contractor portal for the dem
 yard is at `/portal/escarpment-stone` with a one-click "try it" button. The demo yard always uses
 flat-rate tax and fake card payments, so it never creates Stripe Tax
 transactions or Checkout sessions on your live account.
+
+## Leave PHP's JIT off
+
+It's off unless someone sets `opcache.jit_buffer_size`. With it on
+(tested with 1235, on PHP 8.3), the PHP process crashes when a sale is
+taken at the counter.
