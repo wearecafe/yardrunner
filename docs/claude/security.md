@@ -62,22 +62,23 @@ under Known gaps until it's fixed.
 
 Routes anyone can reach without signing in. Each needs a test.
 
-| Route                                                    | What                                 | Protection                                                      |
-| -------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------- |
-| `GET /`                                                  | Marketing home page                  | `marketing` group: no session or cookies, edge-cached           |
-| `GET /help…`, `GET /help/suggest`                        | Help center and search               | `marketing` group, edge-cached; suggest throttled 120/min       |
-| `GET /start`                                             | Installed app start URL              | Redirects to sign-in when signed out                            |
-| `GET, POST /demo`                                        | Demo yard sign-in                    | 404 unless `YARDRUNNER_DEMO`; demo accounts only; throttled     |
-| `/login`, `/register`, password reset, two-factor        | Fortify                              | Fortify's rate limits                                           |
-| `GET /portal/{slug}`, `POST /portal/{slug}`              | Portal sign-in, emailed link         | Throttled 6/min; same answer whether or not the email exists    |
-| `GET /portal/{slug}/enter/{customer}`                    | Portal magic link                    | Signed URL                                                      |
-| `POST /portal/{slug}/demo`                               | Demo portal sign-in                  | Demo yard only; throttled                                       |
-| `GET /q/{token}`, `POST /q/{token}/accept`               | Public quote and acceptance          | Unguessable token; accept throttled 10/min                      |
-| `GET, POST /sign/{token}`, `POST /sign/{token}/pay`      | Rental agreement signing and payment | Unguessable token; posts throttled 10/min                       |
-| `GET /book/{slug}…`, `POST /book/{slug}`                 | Rental booking page                  | Rentals add-on on; reads throttled 60/min, booking 10/min       |
-| `GET /brand/{slug}/logo`                                 | Yard logo for emails                 | Public on purpose; image only                                   |
-| `POST /webhooks/stripe`, `POST /webhooks/stripe/billing` | Stripe webhooks                      | Signature check; CSRF exempt                                    |
-| `GET /dev/rental-checkout/{session}`                     | Fake rental card payment             | Demo yard, or the fake driver outside production; otherwise 404 |
+| Route                                                        | What                                 | Protection                                                                       |
+| ------------------------------------------------------------ | ------------------------------------ | -------------------------------------------------------------------------------- |
+| `GET /`                                                      | Marketing home page                  | `marketing` group: no session or cookies, edge-cached                            |
+| `GET /help…`, `GET /help/suggest`                            | Help center and search               | `marketing` group, edge-cached; suggest throttled 120/min                        |
+| `GET /start`                                                 | Installed app start URL              | Redirects to sign-in when signed out                                             |
+| `GET, POST /demo`                                            | Demo yard sign-in                    | 404 unless `YARDRUNNER_DEMO`; demo accounts only; throttled                      |
+| `/login`, `/register`, password reset, two-factor            | Fortify                              | Fortify's rate limits                                                            |
+| `GET /portal/{slug}`, `POST /portal/{slug}`                  | Portal sign-in, emailed link         | Throttled 6/min; same answer whether or not the email exists                     |
+| `GET /portal/{slug}/enter/{customer}`                        | Portal magic link                    | Signed URL                                                                       |
+| `POST /portal/{slug}/demo`                                   | Demo portal sign-in                  | Demo yard only; throttled                                                        |
+| `GET /q/{token}`, `POST /q/{token}/accept`                   | Public quote and acceptance          | Unguessable token; accept throttled 10/min                                       |
+| `GET, POST /sign/{token}`, `POST /sign/{token}/pay`          | Rental agreement signing and payment | Unguessable token; posts throttled 10/min                                        |
+| `GET /book/{slug}…`, `POST /book/{slug}`                     | Rental booking page                  | Rentals add-on on; reads throttled 60/min, booking 10/min                        |
+| `GET /brand/{slug}/logo`                                     | Yard logo for emails                 | Public on purpose; image only                                                    |
+| `GET /share/{page}.png`, `GET /share/yard/{slug}/{page}.png` | Link preview images                  | `marketing` group, edge-cached; throttled 120/min; no customer, number or amount |
+| `POST /webhooks/stripe`, `POST /webhooks/stripe/billing`     | Stripe webhooks                      | Signature check; CSRF exempt                                                     |
+| `GET /dev/rental-checkout/{session}`                         | Fake rental card payment             | Demo yard, or the fake driver outside production; otherwise 404                  |
 
 ## Automated checks
 

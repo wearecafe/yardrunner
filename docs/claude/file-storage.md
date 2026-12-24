@@ -9,7 +9,8 @@ survive deploys.
 Files are private: they're served only through `FileController`
 (`/files/{path}`), which checks access, with `Cache-Control: private`. The
 one public file is each yard's email logo at `/brand/{slug}/logo`, because
-email apps don't sign in.
+email apps don't sign in. It's also drawn on the yard's link preview images
+([link-previews.md](link-previews.md)).
 
 ## Environment
 

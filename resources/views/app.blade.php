@@ -56,18 +56,19 @@
         @if ($share = \App\Support\ShareMeta::for(request(), $page))
             <meta name="description" content="{{ $share['description'] }}">
             <meta property="og:type" content="website">
-            <meta property="og:site_name" content="YardRunner">
+            <meta property="og:site_name" content="{{ $share['site'] }}">
             <meta property="og:title" content="{{ $share['title'] }}">
             <meta property="og:description" content="{{ $share['description'] }}">
             <meta property="og:url" content="{{ $share['url'] }}">
             <meta property="og:image" content="{{ $share['image'] }}">
             <meta property="og:image:width" content="1200">
             <meta property="og:image:height" content="630">
-            <meta property="og:image:alt" content="YardRunner: inventory, orders and rentals for masonry and landscape supply yards">
+            <meta property="og:image:alt" content="{{ $share['alt'] }}">
             <meta name="twitter:card" content="summary_large_image">
             <meta name="twitter:title" content="{{ $share['title'] }}">
             <meta name="twitter:description" content="{{ $share['description'] }}">
             <meta name="twitter:image" content="{{ $share['image'] }}">
+            <meta name="twitter:image:alt" content="{{ $share['alt'] }}">
         @endif
 
         @fonts

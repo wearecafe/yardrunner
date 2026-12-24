@@ -23,6 +23,12 @@ From your primary colour, YardRunner works out lighter and darker shades for lin
 
 Press **Save branding**, then **Send me a test email** to see a sample in your own inbox.
 
+## When you share a link
+
+Your logo, primary colour and header style also show on the preview people see when a link to your booking page, contractor portal, a quote or a rental agreement is pasted into a text or chat. Quote and agreement previews show only your business name and what the link is, never the customer or the amount.
+
+> **Note** Messaging apps keep previews they've already loaded, so a new logo can take a few days to show on links shared before.
+
 ## Changing individual colours
 
 If you need to match exact brand colours, ask YardRunner support to turn on the **colour system**. You then see every colour YardRunner made from your primary, and can type a different hex code for any of them. Changed colours are marked **Custom** and stay as they are if you change your primary later; **Reset** puts one back.

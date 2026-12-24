@@ -603,6 +603,7 @@ export default function Welcome({ demo, canRegister, pricing }: Props) {
                                     'Hour meters and service intervals; units due for service are locked out',
                                     'Reminder texts and emails before pickup and return; the rental desk is alerted when a unit is overdue',
                                     'An online booking page for homeowners, with a calendar of what’s free',
+                                    'Share the booking link and its preview shows your logo and colours',
                                     'Contractors signed in to the portal book on their own account, licence and insurance already on file',
                                 ]}
                                 visual={<RentalMock />}

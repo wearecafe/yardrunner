@@ -1,0 +1,51 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+<!-- Source of background.png. With Archivo ExtraBold installed: rsvg-convert background.svg -o background.png -->
+<rect width="1200" height="630" fill="#1C1F1D"/>
+<g fill="#262A27">
+<rect x="0" y="514" width="93" height="27" rx="4"/>
+<rect x="100" y="514" width="93" height="27" rx="4"/>
+<rect x="200" y="514" width="93" height="27" rx="4"/>
+<rect x="300" y="514" width="93" height="27" rx="4"/>
+<rect x="400" y="514" width="93" height="27" rx="4"/>
+<rect x="500" y="514" width="93" height="27" rx="4"/>
+<rect x="600" y="514" width="93" height="27" rx="4"/>
+<rect x="700" y="514" width="93" height="27" rx="4"/>
+<rect x="800" y="514" width="93" height="27" rx="4"/>
+<rect x="900" y="514" width="93" height="27" rx="4"/>
+<rect x="1000" y="514" width="93" height="27" rx="4"/>
+<rect x="1100" y="514" width="93" height="27" rx="4"/>
+<rect x="-50" y="548" width="93" height="27" rx="4"/>
+<rect x="50" y="548" width="93" height="27" rx="4"/>
+<rect x="150" y="548" width="93" height="27" rx="4"/>
+<rect x="250" y="548" width="93" height="27" rx="4"/>
+<rect x="350" y="548" width="93" height="27" rx="4"/>
+<rect x="450" y="548" width="93" height="27" rx="4"/>
+<rect x="550" y="548" width="93" height="27" rx="4"/>
+<rect x="650" y="548" width="93" height="27" rx="4"/>
+<rect x="750" y="548" width="93" height="27" rx="4"/>
+<rect x="850" y="548" width="93" height="27" rx="4"/>
+<rect x="950" y="548" width="93" height="27" rx="4"/>
+<rect x="1050" y="548" width="93" height="27" rx="4"/>
+<rect x="1150" y="548" width="93" height="27" rx="4"/>
+<rect x="0" y="582" width="93" height="27" rx="4"/>
+<rect x="100" y="582" width="93" height="27" rx="4"/>
+<rect x="200" y="582" width="93" height="27" rx="4"/>
+<rect x="300" y="582" width="93" height="27" rx="4"/>
+<rect x="400" y="582" width="93" height="27" rx="4"/>
+<rect x="500" y="582" width="93" height="27" rx="4"/>
+<rect x="600" y="582" width="93" height="27" rx="4"/>
+<rect x="700" y="582" width="93" height="27" rx="4"/>
+<rect x="800" y="582" width="93" height="27" rx="4"/>
+<rect x="900" y="582" width="93" height="27" rx="4"/>
+<rect x="1000" y="582" width="93" height="27" rx="4"/>
+<rect x="1100" y="582" width="93" height="27" rx="4"/>
+</g>
+<g transform="translate(74.5 62) scale(.55)" fill="#EEEFEC">
+<rect x="10" y="2" width="44" height="20" rx="3"/><rect x="58" y="2" width="28" height="20" rx="3"/>
+<rect x="22" y="26" width="28" height="20" rx="3"/><rect x="54" y="26" width="44" height="20" rx="3"/>
+<rect x="34" y="50" width="44" height="20" rx="3"/><rect x="82" y="50" width="28" height="20" rx="3" fill="#F26B1D"/>
+<rect x="22" y="74" width="28" height="20" rx="3"/><rect x="54" y="74" width="44" height="20" rx="3"/>
+<rect x="10" y="98" width="44" height="20" rx="3"/><rect x="58" y="98" width="28" height="20" rx="3"/>
+</g>
+<text x="152" y="108" font-family="Archivo ExtraBold, Archivo" font-weight="800" font-size="38" letter-spacing="-.6" fill="#EEEFEC">YardRunner</text>
+</svg>

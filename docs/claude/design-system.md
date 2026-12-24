@@ -81,7 +81,7 @@ through Tailwind's theme names (`bg-card`, `text-muted-foreground`,
 - Empty states say what the list is for and offer the action that fills it.
 - Customer-facing emails, PDFs and pages use the yard's brand through the
   colour system in [email-branding.md](email-branding.md), not the app's
-  orange.
+  orange. So do the previews of their links ([link-previews.md](link-previews.md)).
 
 ## Visual references
 

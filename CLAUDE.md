@@ -88,3 +88,4 @@ When a module gets substantial work, start its notes file and add a row here.
 - The home page and help center are in `routes/marketing.php`, in the `marketing` middleware group only: no session, CSRF, cookies or signed-in user. `ServeFromEdgeCache` sets `Cache-Control: public, s-maxage` and strips any cookie.
 - Unlike the Laravel stack's default (Blade views in `routes/site.php`), they stay Inertia pages, and the browser loads them whole (`resources/js/lib/edge-cached-pages.ts`; keep its paths in step with the routes). Nothing on them may depend on the visitor.
 - `tests/Feature/MarketingPagesTest.php` checks every marketing route for cookies and caching headers. Details: `docs/claude/marketing-pages.md`.
+- Every public page has its own link preview image. A new one gets a card in `App\Share\ShareCards`: `docs/claude/link-previews.md`.
