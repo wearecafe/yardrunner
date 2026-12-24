@@ -25,6 +25,17 @@ credited, with its tax, when unused product comes back on full pallets
 (`ProcessReturn`, `credit_notes.pallet_fee_cents`). A line keeps the rate
 it was charged once its prices are fixed.
 
+Pallets are counted by `PalletCount`, out of what the line was charged, so
+a line shipped in several loads never counts more. They're credited at what
+each was charged, oldest first (`PalletLedger::held`).
+
+**Container deposits.** The bulk bag part of a line's deposit is kept in
+`order_lines.container_deposit_cents`. A return credits it with the goods,
+or on its own when only the empty container comes back
+(`container_only`), once per container (`returned_containers`). The return
+screen previews the credit with `resources/js/lib/return-credit.ts`, which
+mirrors `ProcessReturn`: change both together.
+
 **Refunds.** A payment goes back the way it came (`RefundPayments`):
 card payments to the card through Stripe on the yard's connected account
 (`StripeGateway::requestOptions()`, so refunds work while charges are

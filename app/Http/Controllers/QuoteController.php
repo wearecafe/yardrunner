@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Orders\OrderRules;
 use App\Orders\SendQuote;
+use App\Tenancy\BusinessDay;
 use App\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,7 @@ class QuoteController extends Controller
     public function send(Request $request, Order $order, SendQuote $send): RedirectResponse
     {
         $data = $request->validate([
-            'expires_on' => ['nullable', 'date', 'after_or_equal:today'],
+            'expires_on' => ['nullable', 'date', 'after_or_equal:'.BusinessDay::today()->toDateString()],
             'email' => ['boolean'],
         ]);
 

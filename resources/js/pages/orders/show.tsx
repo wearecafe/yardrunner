@@ -41,6 +41,7 @@ import {
     formatDate,
     formatMoney,
     formatQuantity,
+    localDay,
     unitLabel,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -1398,11 +1399,8 @@ function DraftDetails({
  * again after changes makes a new revision.
  */
 function QuotePanel({ order, quote }: { order: Order; quote: Props['quote'] }) {
-    const inThirty = new Date(Date.now() + 30 * 86_400_000)
-        .toISOString()
-        .slice(0, 10);
     const form = useForm({
-        expires_on: order.quote_expires_on?.slice(0, 10) ?? inThirty,
+        expires_on: order.quote_expires_on?.slice(0, 10) ?? localDay(30),
         email: Boolean(order.customer?.email),
     });
 

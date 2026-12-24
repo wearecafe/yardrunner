@@ -1,5 +1,9 @@
 # Rentals
 
+Rentals are saved in UTC and priced on the yard's wall clock
+(`RentalPricer::wallClock`), so weekends, free Sundays and days across a
+clock change come out as the customer sees them.
+
 | Feature                                                     | Screens         | Code                                |
 | ----------------------------------------------------------- | --------------- | ----------------------------------- |
 | Fleet, units, availability calendar, no double booking      | Rentals         | `Availability`, `ReserveRental`     |

@@ -38,4 +38,5 @@ Payment is tracked separately from the order's status: unpaid, partly paid or pa
 
 - **Delete draft** removes a draft entirely.
 - **Cancel order** stops a draft or confirmed order that hasn't been paid.
-- **Refund and cancel** is for a confirmed order that has payments. It lists how each payment goes back (card payments to the card, account credit back on its credit note, anything else for you to hand back), then refunds them and cancels the order. If a card refund is refused, the order stays open.
+- **Cancel the rest** shows once part of an order has shipped. What went out stays on the invoice. What didn't is credited, with its tax and deposits, and the credit comes off what the order still owes. If the order was already paid, refund the credit from the credit note.
+- **Refund and cancel** is for a confirmed order that has payments and hasn't shipped. It lists how each payment goes back (card payments to the card, account credit back on its credit note, anything else for you to hand back), then refunds them and cancels the order. If a card refund is refused, the order stays open.

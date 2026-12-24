@@ -11,6 +11,7 @@ related: money/pallet-deposits, money/taking-payments
 2. For each item coming back, enter the quantity **Coming back** and its **Condition**:
     - **Back on the shelf**: goes back into stock, less the restocking fee.
     - **Damaged, write off**: credited, but not put back into stock.
+    - **Empty container only**: credits the container deposit and nothing else. Shows on items sold with one, like bulk bags.
 3. Choose the yard it goes **Back into**.
 4. Check the **Restocking fee (%)**. It applies to goods going back on the shelf. Your default is set under **Settings → Delivery → Returns and pallet deposits**.
 5. Enter a **Reason**, for example "Over-ordered, 3 pallets unopened".

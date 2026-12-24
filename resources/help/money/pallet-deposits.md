@@ -19,13 +19,13 @@ Pallets are counted when a load leaves the yard, from what was actually picked, 
 
 ### Pallets coming back
 
-On **Returns**, use **Pallets back**: pick the account (or walk-in), the number of pallets and the yard, and select **Credit pallets**. The deposit is credited back to the account at the deposit rate.
+On **Returns**, use **Pallets back**: pick the account (or walk-in), the number of pallets and the yard, and select **Credit pallets**. Each pallet is credited at the deposit it was charged, oldest first, so changing your rate never changes what a customer gets back.
 
 Contractors can ask you to collect pallets from a job site with **Book a pallet return pickup** in the [contractor portal](/help/for-customers/contractor-portal). The pickup lands on the [dispatch board](/help/yard-delivery/dispatch-board).
 
 ## Container deposits
 
-For things like bulk bags, set a **Container deposit** on the selling unit. It's added to every order for that unit and shown to the customer as a refundable deposit. When the container comes back, take a return on the order to credit it. See [Returns and credit notes](/help/money/returns-and-credit-notes).
+For things like bulk bags, set a **Container deposit** on the selling unit. It's added to every order for that unit and shown to the customer as a refundable deposit. When the container comes back, take a return on the order: choose **Empty container only** to credit just the deposit, or return the goods and the deposit comes with them. See [Returns and credit notes](/help/money/returns-and-credit-notes).
 
 ## Deposits on a product
 

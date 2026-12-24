@@ -16,6 +16,7 @@ use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\User;
 use App\Pricing\PriceResolver;
+use App\Tenancy\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

@@ -82,6 +82,12 @@ class BusinessDayTest extends TestCase
         $this->assertSame(1_582, app(Statement::class)->for($org)['buckets']['current']);
         $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('stats.sales_today_cents', 791));
 
+        // A quote can still be good for today only.
+        $this->post(route('orders.store'), ['type' => 'sale', 'organization_id' => $org->id, 'location_id' => $this->yard->id, 'fulfillment' => 'pickup']);
+        $draft = Order::query()->latest('id')->firstOrFail();
+        $this->post(route('orders.lines.store', $draft), ['product_id' => $product->id, 'quantity' => 1]);
+        $this->post(route('orders.quote', $draft), ['expires_on' => '2026-11-30', 'email' => false])->assertSessionHasNoErrors();
+
         $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00', self::TZ));
         $this->assertSame(1_000, $this->order($org, $product)->lines[0]->unit_price_cents);
         $this->assertSame(791, app(Aging::class)->byOrganization()->first()['buckets']['d30'] ?? null);
