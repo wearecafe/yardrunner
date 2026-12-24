@@ -11,6 +11,15 @@ Every rental needs a signed agreement before equipment goes out.
 
 The agreement shows **What you're agreeing to**: the equipment, dates, charges, damage waiver choice, deposit and your late fee policy, followed by your **Full terms**. The terms are copied onto the agreement when it's created, so later changes to your terms never change an agreement already offered. If the rental changes before it's signed, the agreement is updated.
 
+## If the rental changes after it's signed
+
+The rental shows what's different from what the customer signed, and so does the check-out inspection. Choose:
+
+- **Ask them to sign again**: a new agreement with the current details. The first signed copy stays on file.
+- **Keep the signature**: carry on with the one you have. Who chose that, and what had changed, goes in the audit log.
+
+Equipment can still go out while you decide.
+
 Set your terms under **Settings → Rentals**. See [Rental settings](/help/rentals/rental-settings).
 
 ## Signing at the counter

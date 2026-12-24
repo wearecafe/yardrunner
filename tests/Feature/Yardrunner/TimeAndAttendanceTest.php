@@ -813,4 +813,36 @@ class TimeAndAttendanceTest extends TestCase
         $this->assertSame(['2026-02-16', '2026-02-28'], $bounds('semimonthly', '2026-02-20'));
         $this->assertSame(['2026-02-01', '2026-02-15'], $bounds('semimonthly', '2026-02-15'));
     }
+
+    public function test_a_punch_is_removed_with_a_reason_and_an_approval_can_be_undone(): void
+    {
+        $this->enable();
+        $owen = $this->employee($this->owen);
+        $this->day($owen, '2026-10-20', '08:00', '16:00');
+        $this->clock($owen, PunchType::In, '2026-10-20 18:00');
+        $this->travelTo($this->at('2026-10-21 09:00'));
+        $this->actingAs($this->owner);
+        $stray = TimePunch::query()->where('employee_id', $owen->id)->latest('punched_at')->firstOrFail();
+
+        $this->delete(route('time.punches.destroy', $stray))->assertSessionHasErrors('reason');
+        $this->delete(route('time.punches.destroy', $stray), ['reason' => 'Tapped by mistake'])->assertSessionHasNoErrors();
+        $this->assertSame(1, TimePunch::query()->effective()->where('employee_id', $owen->id)->where('type', PunchType::In->value)->count());
+
+        $period = $this->period();
+        $this->post(route('time.timesheets.approve', $owen), ['period_id' => $period->id])->assertSessionHasNoErrors();
+        $this->assertSame(TimesheetStatus::Approved, Timesheet::query()->firstOrFail()->status);
+        $this->post(route('time.timesheets.unapprove', $owen), ['period_id' => $period->id])->assertSessionHasNoErrors();
+        $this->assertSame([TimesheetStatus::Open, null], [Timesheet::query()->firstOrFail()->status, Timesheet::query()->value('regular_minutes')]);
+    }
+
+    public function test_everyone_missing_is_added_once(): void
+    {
+        $this->enable();
+        $before = Employee::query()->count();
+        Employee::query()->where('user_id', $this->owen->id)->delete();
+
+        $this->actingAs($this->owner)->post(route('time.employees.everyone'))->assertSessionHasNoErrors();
+        $this->post(route('time.employees.everyone'));
+        $this->assertSame($before, Employee::query()->count());
+    }
 }

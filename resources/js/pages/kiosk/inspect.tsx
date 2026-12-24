@@ -191,6 +191,13 @@ export default function Inspect({
                             ? 'Return inspection'
                             : 'Check-out inspection'}
                     </div>
+                    {!isReturn &&
+                        (rental.agreement?.changes.length ?? 0) > 0 && (
+                            <p role="alert" className="text-sm text-[#fdba74]">
+                                Changed after the customer signed. Check with
+                                the rental desk before it goes out.
+                            </p>
+                        )}
                     <h1 className="text-[21px] font-semibold">
                         {item.description} · {item.serial}
                     </h1>

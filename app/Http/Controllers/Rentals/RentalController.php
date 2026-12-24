@@ -203,6 +203,10 @@ class RentalController extends Controller
 
     public function sendSigningLink(Rental $rental, RentalNotifier $notifier): RedirectResponse
     {
+        if (! in_array($rental->status, [RentalStatus::Quote, RentalStatus::Reserved, RentalStatus::Out], true)) {
+            RentalRules::fail('This rental can no longer be signed.');
+        }
+
         if ($rental->isSigned()) {
             RentalRules::fail('This agreement is already signed.');
         }
@@ -272,11 +276,6 @@ class RentalController extends Controller
             'starts_at' => CarbonImmutable::parse($data['starts_at'], $tz)->utc(),
             'ends_at' => CarbonImmutable::parse($data['ends_at'], $tz)->utc(),
         ], $items, $request->user(), $rental);
-
-        // Reserved bookings must still be free after the move.
-        if ($rental->status === RentalStatus::Reserved) {
-            app(ReserveRental::class)->guardUnits($rental->refresh());
-        }
 
         return $this->done("{$rental->number} moved.");
     }

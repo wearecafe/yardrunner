@@ -93,11 +93,21 @@ class RentalSettingsController extends Controller
 
         return [
             'name' => $data['name'],
-            'postal_prefixes' => array_values(array_filter(array_map(
-                fn (string $prefix) => strtoupper(str_replace(' ', '', trim($prefix))),
-                preg_split('/[,\s]+/', (string) ($data['postal_prefixes'] ?? '')) ?: [],
-            ))),
+            'postal_prefixes' => self::prefixes((string) ($data['postal_prefixes'] ?? '')),
             'fee_cents' => (int) Money::parse($data['fee']),
         ];
+    }
+
+    /**
+     * "L8P, L9H 7L6" as [L8P, L9H7L6]. Commas or spaces separate them, but a
+     * full postal code's own space doesn't, or it would take in all of L9H.
+     *
+     * @return list<string>
+     */
+    private static function prefixes(string $typed): array
+    {
+        preg_match_all('/[A-Z]\d[A-Z] \d[A-Z]?\d?(?![A-Z0-9])|[^,;\s]+/', strtoupper($typed), $found);
+
+        return array_values(array_unique(array_map(fn (string $prefix) => str_replace(' ', '', $prefix), $found[0])));
     }
 }

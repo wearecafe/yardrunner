@@ -47,6 +47,7 @@ To add rows, find the highest number for the code with `grep -ohE "\bCODE-[0-9]+
 | QB   | QuickBooks Online                      | `quickbooks-sync-map.md`                 |
 | TA   | Time and attendance                    | `time-and-attendance.md`                 |
 | AL   | Staff alerts                           | this doc                                 |
+| RN   | Rentals                                | `e2e-audit.md`                           |
 | SMS  | Text messages                          | this doc                                 |
 | MK   | Marketing pages and edge cache         | `marketing-pages.md`, `link-previews.md` |
 | DW   | Docs, workflow and the delivery plugin | `stack-rules.md`                         |

@@ -6,6 +6,7 @@ use App\Enums\DocumentKind;
 use App\Models\Customer;
 use App\Models\Rental;
 use App\Models\RentalUnit;
+use App\Rentals\AgreementChanges;
 use App\Support\Files;
 
 final class RentalPresenter
@@ -90,6 +91,8 @@ final class RentalPresenter
                 'signer_name' => $rental->agreement->signer_name,
                 'signed_via' => $rental->agreement->signed_via,
                 'pdf_url' => Files::url($rental->agreement->pdf_path),
+                // What's different from what the customer signed.
+                'changes' => app(AgreementChanges::class)->for($rental),
             ] : null,
             'inspections' => $rental->inspections->sortBy('id')->values()->map(fn ($inspection) => [
                 'id' => $inspection->id,

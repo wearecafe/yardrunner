@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Location;
+use App\Access\YardScope;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Sequence;
@@ -28,9 +28,10 @@ use Inertia\Response;
  */
 class PurchasingController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $levels = StockLevel::query()
+        $user = $request->user();
+        $levels = YardScope::apply(StockLevel::query(), $user)
             ->with(['product:id,sku,name,unit,cost_cents,supplier_id,supplier_name', 'product.supplier:id,name', 'location:id,name'])
             ->whereNotNull('reorder_point')
             ->whereColumn('on_hand', '<=', 'reorder_point')
@@ -46,7 +47,7 @@ class PurchasingController extends Controller
             ->keyBy(fn ($r) => "{$r->product_id}:{$r->location_id}");
 
         return Inertia::render('purchasing/index', [
-            'orders' => PurchaseOrder::query()
+            'orders' => YardScope::apply(PurchaseOrder::query(), $user)
                 ->with(['supplier:id,name', 'location:id,name'])
                 ->withCount('lines')
                 ->latest('id')
@@ -76,7 +77,7 @@ class PurchasingController extends Controller
                 'supplier_id' => $l->product->supplier_id,
             ])->values(),
             'suppliers' => Supplier::query()->orderBy('name')->get(),
-            'locations' => Location::query()->orderByDesc('is_default')->orderBy('name')->get(['id', 'name']),
+            'locations' => YardScope::locations(request()->user())->orderByDesc('is_default')->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -84,7 +85,7 @@ class PurchasingController extends Controller
     {
         $data = $request->validate([
             'supplier_id' => ['required', TenantRule::exists('suppliers')],
-            'location_id' => ['required', TenantRule::exists('locations')],
+            'location_id' => ['required', YardScope::locationRule($request->user())],
             'product_ids' => ['array'],
             'product_ids.*' => ['integer'],
         ]);
@@ -148,7 +149,7 @@ class PurchasingController extends Controller
                 ])->values(),
             ],
             'products' => Product::query()->where('kind', 'sale')->where('track_inventory', true)->orderBy('name')->get(['id', 'sku', 'name', 'unit', 'cost_cents', 'supplier_id']),
-            'locations' => Location::query()->orderBy('name')->get(['id', 'name']),
+            'locations' => YardScope::locations(request()->user())->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -159,7 +160,7 @@ class PurchasingController extends Controller
         }
 
         $data = $request->validate([
-            'location_id' => ['required', TenantRule::exists('locations')],
+            'location_id' => ['required', YardScope::locationRule($request->user())],
             'expected_on' => ['nullable', 'date'],
             'supplier_reference' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],

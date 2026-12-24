@@ -14,3 +14,13 @@ clock change come out as the customer sees them.
 | Deposits and payments                                       | Rental payments | `app/Rentals/Payments`              |
 | Online booking                                              | `/book/{yard}`  | `Rentals/BookingController`         |
 | Reminder texts and emails                                   | (scheduled)     | `yardrunner:rentals:remind`         |
+
+**Changes after signing.** `AgreementChanges` compares a signed agreement's
+summary with the rental while it can still be edited. The rental page and the
+check-out screen warn, and staff choose: a new agreement to sign (the signed
+one stays), or keep the signature (`rental_agreements.kept_summary`, logged).
+Nothing is blocked.
+
+**Double booking.** `SaveRental` and `ReserveRental` check every unit inside
+the transaction that saves the booking, with the units locked
+(`ReserveRental::guardUnits`).

@@ -21,10 +21,26 @@ class PrepareAgreement
             return $rental->agreement;
         }
 
+        $agreement = $rental->agreement ?? new RentalAgreement(['rental_id' => $rental->id]);
+        $agreement->fill(['terms' => RentalSettings::for($rental->tenant)->terms, 'summary' => $this->summary($rental)])->save();
+
+        $rental->setRelation('agreement', $agreement);
+
+        return $agreement;
+    }
+
+    /**
+     * What the customer is agreeing to, as it stands now.
+     *
+     * @return array<string, mixed>
+     */
+    public function summary(Rental $rental): array
+    {
+        $rental->loadMissing(['items.unit', 'tenant', 'customer', 'organization']);
         $settings = RentalSettings::for($rental->tenant);
         $tz = $rental->tenant->timezone;
 
-        $summary = [
+        return [
             'number' => $rental->number,
             'customer' => $rental->customerName(),
             'equipment' => $rental->items->map(fn ($item) => trim($item->description.($item->unit ? " · {$item->unit->serial}" : '')))->all(),
@@ -37,12 +53,5 @@ class PrepareAgreement
                 ? 'Accepted, '.rtrim(rtrim((string) $rental->damage_waiver_percent, '0'), '.').'%'
                 : 'Declined (customer’s own insurance)',
         ];
-
-        $agreement = $rental->agreement ?? new RentalAgreement(['rental_id' => $rental->id]);
-        $agreement->fill(['terms' => $settings->terms, 'summary' => $summary])->save();
-
-        $rental->setRelation('agreement', $agreement);
-
-        return $agreement;
     }
 }

@@ -5,6 +5,7 @@ namespace App\Rentals\Payments;
 use App\Enums\DepositStatus;
 use App\Enums\PaymentState;
 use App\Enums\RentalPaymentKind;
+use App\Enums\RentalStatus;
 use App\Enums\RentalTender;
 use App\Models\Customer;
 use App\Models\Rental;
@@ -28,6 +29,7 @@ class RentalPayments
      */
     public function chargeCardOnFile(Rental $rental, ?User $user, ?int $cents = null): RentalPayment
     {
+        $this->ensureNotCancelled($rental);
         $cents ??= $rental->balanceCents();
         $customer = $this->customer($rental);
 
@@ -53,6 +55,12 @@ class RentalPayments
             RentalRules::fail('Enter an amount above zero.', 'amount');
         }
 
+        $this->ensureNotCancelled($rental);
+
+        if ($cents > $rental->balanceCents()) {
+            RentalRules::fail('That is more than the balance owing.', 'amount');
+        }
+
         return $this->recordSucceeded($rental, RentalPaymentKind::Charge, $tender, $cents, $user, $reference);
     }
 
@@ -61,6 +69,7 @@ class RentalPayments
      */
     public function paymentLink(Rental $rental, ?User $user, string $returnUrl): RentalPayment
     {
+        $this->ensureNotCancelled($rental);
         $cents = $rental->balanceCents();
 
         if ($cents <= 0) {
@@ -267,6 +276,13 @@ class RentalPayments
         $this->refresh($rental);
 
         return $payment;
+    }
+
+    private function ensureNotCancelled(Rental $rental): void
+    {
+        if ($rental->status === RentalStatus::Cancelled) {
+            RentalRules::fail('This rental was cancelled, so nothing is owing on it.');
+        }
     }
 
     private function customer(Rental $rental): Customer

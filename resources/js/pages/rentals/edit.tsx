@@ -1,3 +1,4 @@
+import { AgreementChanged } from '@/components/yard/agreement-changed';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
@@ -805,6 +806,10 @@ function ReservedActions({
 
     return (
         <>
+            <AgreementChanged
+                rentalId={rental.id}
+                changes={rental.agreement?.changes ?? []}
+            />
             {!signed ? (
                 <Button asChild size="lg">
                     <Link href={AgreementController.show(rental.id)}>
